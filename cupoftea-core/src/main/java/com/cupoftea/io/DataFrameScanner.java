@@ -178,11 +178,87 @@ public class DataFrameScanner {
         return scan("json", buildOptions().file(file).build());
     }
 
+    public LazyCupOfTea json(String path, Object configuration) {
+        return json(new File(path), configuration);
+    }
+
+    public LazyCupOfTea json(File file, Object configuration) {
+        if (configuration instanceof ScanOptions so) {
+            return scan("json", so);
+        }
+        return scan("json", buildOptions().file(file).option("configuration", configuration).build());
+    }
+
     public LazyCupOfTea parquet(String path) {
         return parquet(new File(path));
     }
 
     public LazyCupOfTea parquet(File file) {
         return scan("parquet", buildOptions().file(file).build());
+    }
+
+    public LazyCupOfTea excel(String path) {
+        return excel(new File(path));
+    }
+
+    public LazyCupOfTea excel(File file) {
+        return scan("excel", buildOptions().file(file).build());
+    }
+
+    public LazyCupOfTea xml(String path) {
+        return xml(new File(path));
+    }
+
+    public LazyCupOfTea xml(File file) {
+        return scan("xml", buildOptions().file(file).build());
+    }
+
+    public LazyCupOfTea xml(String path, Object configuration) {
+        return xml(new File(path), configuration);
+    }
+
+    public LazyCupOfTea xml(File file, Object configuration) {
+        if (configuration instanceof ScanOptions so) {
+            return scan("xml", so);
+        }
+        return scan("xml", buildOptions().file(file).option("configuration", configuration).build());
+    }
+
+    // --- SQL / JDBC Scanning ---
+
+    public LazyCupOfTea sql(java.sql.Connection conn, String query) {
+        return scan("sql", buildOptions().option("connection", conn).option("query", query).build());
+    }
+
+    public LazyCupOfTea sql(java.sql.Connection conn, String query, Object configuration) {
+        if (configuration instanceof ScanOptions so) {
+            return scan("sql", so);
+        }
+        return scan("sql", buildOptions().option("connection", conn).option("query", query)
+                .option("configuration", configuration).build());
+    }
+
+    public LazyCupOfTea sql(javax.sql.DataSource dataSource, String query) {
+        return scan("sql", buildOptions().option("dataSource", dataSource).option("query", query).build());
+    }
+
+    public LazyCupOfTea sql(javax.sql.DataSource dataSource, String query, Object configuration) {
+        if (configuration instanceof ScanOptions so) {
+            return scan("sql", so);
+        }
+        return scan("sql", buildOptions().option("dataSource", dataSource).option("query", query)
+                .option("configuration", configuration).build());
+    }
+
+    public LazyCupOfTea resultSet(java.sql.ResultSet rs) {
+        return scan("sql", buildOptions().option("resultSet", rs).build());
+    }
+
+    public LazyCupOfTea resultSet(java.sql.ResultSet rs, Object configuration) {
+        if (configuration instanceof ScanOptions so) {
+            return scan("sql", so);
+        }
+        return scan("sql", buildOptions().option("resultSet", rs)
+                .option("configuration", configuration).build());
     }
 }

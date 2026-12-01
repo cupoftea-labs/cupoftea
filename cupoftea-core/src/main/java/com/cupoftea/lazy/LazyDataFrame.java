@@ -1,10 +1,12 @@
 package com.cupoftea.lazy;
 
+import java.io.File;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Predicate;
 
 import com.cupoftea.CupOfTea;
+import com.cupoftea.io.LazyDataFrameWriter;
 import com.cupoftea.table.Aggregate;
 import com.cupoftea.table.Aggregation;
 import com.cupoftea.table.Column;
@@ -71,6 +73,26 @@ public interface LazyDataFrame {
     LazyDataFrame orderBy(String... columns);
 
     /**
+     * Performs a streaming broadcast left join against a materialized {@link CupOfTea} DataFrame.
+     */
+    LazyDataFrame leftJoin(CupOfTea other, String... on);
+
+    /**
+     * Performs a streaming broadcast left join against a materialized {@link CupOfTea} DataFrame.
+     */
+    LazyDataFrame leftJoin(CupOfTea other, List<String> on);
+
+    /**
+     * Performs a streaming broadcast left join against a materialized {@link CupOfTea} DataFrame.
+     */
+    LazyDataFrame leftJoin(CupOfTea other, String leftOn, String rightOn);
+
+    /**
+     * Performs a streaming broadcast left join against a materialized {@link CupOfTea} DataFrame.
+     */
+    LazyDataFrame leftJoin(CupOfTea other, List<String> leftOn, List<String> rightOn);
+
+    /**
      * Enables parallel execution across stream partitions.
      */
     LazyDataFrame parallel();
@@ -114,6 +136,25 @@ public interface LazyDataFrame {
      * Returns the column headers of the source dataset.
      */
     List<Column> getHeaders();
+
+    /**
+     * Returns a fluent writer for sinking this lazy plan to an output format without full materialization.
+     */
+    LazyDataFrameWriter write();
+
+    /**
+     * Streams this lazy plan directly to a Parquet file without collecting the full DataFrame in memory.
+     */
+    default void sinkParquet(String path) {
+        write().parquet(path);
+    }
+
+    /**
+     * Streams this lazy plan directly to a Parquet file without collecting the full DataFrame in memory.
+     */
+    default void sinkParquet(File file) {
+        write().parquet(file);
+    }
 
     /**
      * Returns a human-readable description of the lazy execution plan.

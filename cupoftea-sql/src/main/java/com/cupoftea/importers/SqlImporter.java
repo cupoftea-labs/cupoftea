@@ -171,7 +171,7 @@ public class SqlImporter implements ISqlImporter {
         importFromQuery(dataSource, query, config);
     }
 
-    private static Object extractValue(ResultSet rs, int columnIndex, Class<?> targetType) throws SQLException {
+    public static Object extractValue(ResultSet rs, int columnIndex, Class<?> targetType) throws SQLException {
         Object raw = rs.getObject(columnIndex);
         if (raw == null || rs.wasNull()) {
             return null;
