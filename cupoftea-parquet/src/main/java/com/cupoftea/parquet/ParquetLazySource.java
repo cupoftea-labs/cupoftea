@@ -420,6 +420,7 @@ public class ParquetLazySource implements LazySource {
                             ColumnReader cr = currentColumnReaders[c];
                             for (int r = 0; r < rowsToRead; r++) {
                                 cr.skip();
+                                cr.consume();
                             }
                         }
                     }
@@ -473,6 +474,7 @@ public class ParquetLazySource implements LazySource {
                                 cr.consume();
                             } else {
                                 cr.skip();
+                                cr.consume();
                             }
                         }
                     }
@@ -503,6 +505,7 @@ public class ParquetLazySource implements LazySource {
                                 cr.consume();
                             } else {
                                 cr.skip();
+                                cr.consume();
                             }
                         }
                     }
@@ -533,6 +536,7 @@ public class ParquetLazySource implements LazySource {
                                 cr.consume();
                             } else {
                                 cr.skip();
+                                cr.consume();
                             }
                         }
                     }
@@ -563,6 +567,7 @@ public class ParquetLazySource implements LazySource {
                                 cr.consume();
                             } else {
                                 cr.skip();
+                                cr.consume();
                             }
                         }
                     }
@@ -593,6 +598,7 @@ public class ParquetLazySource implements LazySource {
                                 cr.consume();
                             } else {
                                 cr.skip();
+                                cr.consume();
                             }
                         }
                     }
@@ -632,6 +638,7 @@ public class ParquetLazySource implements LazySource {
                                     cr.consume();
                                 } else {
                                     cr.skip();
+                                cr.consume();
                                 }
                             }
                         }
@@ -660,6 +667,7 @@ public class ParquetLazySource implements LazySource {
                                     cr.consume();
                                 } else {
                                     cr.skip();
+                                cr.consume();
                                 }
                             }
                         }
@@ -690,6 +698,7 @@ public class ParquetLazySource implements LazySource {
                                 cr.consume();
                             } else {
                                 cr.skip();
+                                cr.consume();
                             }
                         }
                     }

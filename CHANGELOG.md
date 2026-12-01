@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-12-01
+
+### Added
+
+- Lazy JDBC/`ResultSet` scanning and streaming Parquet sink for out-of-core SQL-to-Parquet ETL ([#330](https://github.com/cupoftea-labs/cupoftea/issues/330)):
+  - Added `CupOfTea.scan().sql(...)` and `CupOfTea.scan().resultSet(...)` in `cupoftea-core` and `SqlFormatScanner` / `SqlLazySource` / `SqlPartitionReader` in `cupoftea-sql` for bounded-batch JDBC streaming with projection pushdown and `fetchSize` forwarding (including `Integer.MIN_VALUE` for MySQL).
+  - Added `StreamingFormatWriter` / `BatchSink` SPI, `LazyDataFrame.write()`, `LazyDataFrame.sinkParquet(...)`, and `ParquetStreamingWriter` in `cupoftea-parquet` to stream batches directly as Parquet row groups without full materialization.
+  - Added streaming broadcast `LazyDataFrame.leftJoin(...)` and documented the two-phase "aggregate then join back to detail" pattern in `docs/formats/parquet.md`.
+
+### Fixed
+
+- Fixed missing `ColumnReader.consume()` after `ColumnReader.skip()` during filtered scans in `ParquetLazySource`.
+
 ## [0.29.0] - 2026-11-09
 
 ### Added
