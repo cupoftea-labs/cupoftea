@@ -73,25 +73,7 @@ public class ParquetExporter implements IParquetExporter {
             IDataFrame df = this.dataFrame.getDataFrame();
             int rowCount = df.size();
             List<Column> headers = this.dataFrame.getHeaders();
-
-            Types.MessageTypeBuilder builder = Types.buildMessage();
-            for (Column col : headers) {
-                Class<?> columnType = col.columnType();
-                if (columnType == Integer.class || columnType == int.class) {
-                    builder.optional(PrimitiveTypeName.INT32).named(col.columnName());
-                } else if (columnType == Long.class || columnType == long.class) {
-                    builder.optional(PrimitiveTypeName.INT64).named(col.columnName());
-                } else if (columnType == Double.class || columnType == double.class) {
-                    builder.optional(PrimitiveTypeName.DOUBLE).named(col.columnName());
-                } else if (columnType == Float.class || columnType == float.class) {
-                    builder.optional(PrimitiveTypeName.FLOAT).named(col.columnName());
-                } else if (columnType == Boolean.class || columnType == boolean.class) {
-                    builder.optional(PrimitiveTypeName.BOOLEAN).named(col.columnName());
-                } else {
-                    builder.optional(PrimitiveTypeName.BINARY).as(LogicalTypeAnnotation.stringType()).named(col.columnName());
-                }
-            }
-            MessageType schema = builder.named("DataFrame");
+            MessageType schema = buildParquetSchema(headers);
 
             ParquetFileWriter fileWriter = new ParquetFileWriter(
                     new LocalOutputFile(file.toPath()),
@@ -129,7 +111,28 @@ public class ParquetExporter implements IParquetExporter {
         }
     }
 
-    private static class EncodedRowGroup {
+    public static MessageType buildParquetSchema(List<Column> headers) {
+        Types.MessageTypeBuilder builder = Types.buildMessage();
+        for (Column col : headers) {
+            Class<?> columnType = col.columnType();
+            if (columnType == Integer.class || columnType == int.class) {
+                builder.optional(PrimitiveTypeName.INT32).named(col.columnName());
+            } else if (columnType == Long.class || columnType == long.class) {
+                builder.optional(PrimitiveTypeName.INT64).named(col.columnName());
+            } else if (columnType == Double.class || columnType == double.class) {
+                builder.optional(PrimitiveTypeName.DOUBLE).named(col.columnName());
+            } else if (columnType == Float.class || columnType == float.class) {
+                builder.optional(PrimitiveTypeName.FLOAT).named(col.columnName());
+            } else if (columnType == Boolean.class || columnType == boolean.class) {
+                builder.optional(PrimitiveTypeName.BOOLEAN).named(col.columnName());
+            } else {
+                builder.optional(PrimitiveTypeName.BINARY).as(LogicalTypeAnnotation.stringType()).named(col.columnName());
+            }
+        }
+        return builder.named("DataFrame");
+    }
+
+    public static class EncodedRowGroup {
         final ColumnChunkPageWriteStore pageStore;
         final ColumnWriteStore columnStore;
         final CodecFactory codecFactory;
@@ -144,7 +147,7 @@ public class ParquetExporter implements IParquetExporter {
             this.endRow = endRow;
         }
 
-        void close() {
+        public void close() {
             try {
                 columnStore.close();
                 pageStore.close();
@@ -195,8 +198,8 @@ public class ParquetExporter implements IParquetExporter {
         }
     }
 
-    private EncodedRowGroup encodeRowGroup(IDataFrame df, List<Column> headers, MessageType schema,
-                                           ParquetProperties props, int start, int end) {
+    public static EncodedRowGroup encodeRowGroup(IDataFrame df, List<Column> headers, MessageType schema,
+                                                 ParquetProperties props, int start, int end) {
         Configuration conf = new Configuration();
         CodecFactory codecFactory = new CodecFactory(conf, props.getPageSizeThreshold());
         CodecFactory.BytesCompressor compressor = codecFactory.getCompressor(CompressionCodecName.SNAPPY);
@@ -315,9 +318,9 @@ public class ParquetExporter implements IParquetExporter {
         return new EncodedRowGroup(pageStore, columnStore, codecFactory, start, end);
     }
 
-    private void exportSingleRowGroup(IDataFrame df, List<Column> headers, MessageType schema,
-                                      ParquetProperties props, int start, int end,
-                                      ParquetFileWriter fileWriter) throws IOException {
+    public static void exportSingleRowGroup(IDataFrame df, List<Column> headers, MessageType schema,
+                                            ParquetProperties props, int start, int end,
+                                            ParquetFileWriter fileWriter) throws IOException {
         EncodedRowGroup rg = encodeRowGroup(df, headers, schema, props, start, end);
         try {
             int count = end - start;
