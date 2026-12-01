@@ -296,6 +296,62 @@ public class CupOfTea {
         return scan().csv(file, configuration);
     }
 
+    public static LazyCupOfTea scanJson(String path) {
+        return scan().json(path);
+    }
+
+    public static LazyCupOfTea scanJson(File file) {
+        return scan().json(file);
+    }
+
+    public static LazyCupOfTea scanJson(String path, Schema schema) {
+        return scan().schema(schema).json(path);
+    }
+
+    public static LazyCupOfTea scanJson(File file, Schema schema) {
+        return scan().schema(schema).json(file);
+    }
+
+    public static LazyCupOfTea scanJson(File file, Object configuration) {
+        return scan().json(file, configuration);
+    }
+
+    public static LazyCupOfTea scanExcel(String path) {
+        return scan().excel(path);
+    }
+
+    public static LazyCupOfTea scanExcel(File file) {
+        return scan().excel(file);
+    }
+
+    public static LazyCupOfTea scanXml(String path) {
+        return scan().xml(path);
+    }
+
+    public static LazyCupOfTea scanXml(File file) {
+        return scan().xml(file);
+    }
+
+    public static LazyCupOfTea scanXml(String path, Schema schema) {
+        return scan().schema(schema).xml(path);
+    }
+
+    public static LazyCupOfTea scanXml(File file, Schema schema) {
+        return scan().schema(schema).xml(file);
+    }
+
+    public static LazyCupOfTea scanXml(File file, Object configuration) {
+        return scan().xml(file, configuration);
+    }
+
+    public static LazyCupOfTea scanParquet(String path) {
+        return scan().parquet(path);
+    }
+
+    public static LazyCupOfTea scanParquet(File file) {
+        return scan().parquet(file);
+    }
+
     /**
      * Converts this in-memory DataFrame into a {@link LazyCupOfTea} for lazy streaming pipeline evaluation.
      */
@@ -1133,6 +1189,22 @@ public class CupOfTea {
         return this;
     }
 
+    public CupOfTea exportToExcel(File file) {
+        if (file == null) {
+            throw new ExportException("File cannot be null");
+        }
+        write().excel(file);
+        return this;
+    }
+
+    public CupOfTea exportToExcel(File file, Object configuration) {
+        if (file == null) {
+            throw new ExportException("File cannot be null");
+        }
+        write().excel(file, configuration);
+        return this;
+    }
+
     // --- Parquet Importers / Exporters ---
 
     public CupOfTea importFromParquet(File file) {
@@ -1434,6 +1506,54 @@ public class CupOfTea {
         }
         CupOfTea loaded = read().target(this.dataFrame).xml(doc);
         this.dataFrame = loaded.dataFrame;
+        return this;
+    }
+
+    public CupOfTea exportToXml(File file) {
+        if (file == null) {
+            throw new ExportException("File cannot be null");
+        }
+        write().xml(file);
+        return this;
+    }
+
+    public CupOfTea exportToXml(File file, Object configuration) {
+        if (file == null) {
+            throw new ExportException("File cannot be null");
+        }
+        write().xml(file, configuration);
+        return this;
+    }
+
+    public CupOfTea exportToXml(java.io.OutputStream outputStream) {
+        if (outputStream == null) {
+            throw new ExportException("OutputStream cannot be null");
+        }
+        write().xml(outputStream);
+        return this;
+    }
+
+    public CupOfTea exportToXml(java.io.OutputStream outputStream, Object configuration) {
+        if (outputStream == null) {
+            throw new ExportException("OutputStream cannot be null");
+        }
+        write().xml(outputStream, configuration);
+        return this;
+    }
+
+    public CupOfTea exportToXml(java.io.Writer writer) {
+        if (writer == null) {
+            throw new ExportException("Writer cannot be null");
+        }
+        write().xml(writer);
+        return this;
+    }
+
+    public CupOfTea exportToXml(java.io.Writer writer, Object configuration) {
+        if (writer == null) {
+            throw new ExportException("Writer cannot be null");
+        }
+        write().xml(writer, configuration);
         return this;
     }
 

@@ -5,6 +5,140 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-12-01
+
+### Added
+
+- Lazy JDBC/`ResultSet` scanning and streaming Parquet sink for out-of-core SQL-to-Parquet ETL ([#330](https://github.com/cupoftea-labs/cupoftea/issues/330)):
+  - Added `CupOfTea.scan().sql(...)` and `CupOfTea.scan().resultSet(...)` in `cupoftea-core` and `SqlFormatScanner` / `SqlLazySource` / `SqlPartitionReader` in `cupoftea-sql` for bounded-batch JDBC streaming with projection pushdown and `fetchSize` forwarding (including `Integer.MIN_VALUE` for MySQL).
+  - Added `StreamingFormatWriter` / `BatchSink` SPI, `LazyDataFrame.write()`, `LazyDataFrame.sinkParquet(...)`, and `ParquetStreamingWriter` in `cupoftea-parquet` to stream batches directly as Parquet row groups without full materialization.
+  - Added streaming broadcast `LazyDataFrame.leftJoin(...)` and documented the two-phase "aggregate then join back to detail" pattern in `docs/formats/parquet.md`.
+
+### Fixed
+
+- Fixed missing `ColumnReader.consume()` after `ColumnReader.skip()` during filtered scans in `ParquetLazySource`.
+
+## [0.29.0] - 2026-11-09
+
+### Added
+
+- Cloud Object Storage integration and Storage SPI ([#308](https://github.com/cupoftea-labs/cupoftea/issues/308)):
+  - Pluggable `StorageFileSystem` and global `StorageRegistry` SPI with automatic `ServiceLoader` discovery.
+  - New modular artifact `cupoftea-storage` supporting cloud object stores:
+    - Amazon S3 (`s3://`, `s3a://`, `s3n://`)
+    - Google Cloud Storage (`gs://`, `gcs://`)
+    - Azure Blob Storage & ADLS Gen2 (`abfs://`, `abfss://`, `wasb://`, `wasbs://`)
+    - HTTP / HTTPS endpoints (`http://`, `https://`)
+  - Random-access selective reads via `HttpRangeSeekableByteChannel` implementing RFC 7233 / RFC 9110 HTTP Range Requests for reading remote Parquet metadata and footers without downloading entire files.
+  - Direct URI detection and streaming I/O in `DataFrameReader` (`csv`, `parquet`, `arrow`, `feather`) and `DataFrameWriter` (`csv`, `parquet`, etc.).
+  - Cloud mock simulation storage and endpoint override support for MinIO, LocalStack, and Azurite.
+
+### Changed
+
+- Updated dependencies to latest stable versions and resolved Dependabot alerts:
+  - Bumped Lombok from `1.18.38` to `1.18.48` ([#193](https://github.com/cupoftea-labs/cupoftea/pull/193)).
+  - Bumped Commons IO from `2.18.0` to `2.22.0` ([#240](https://github.com/cupoftea-labs/cupoftea/pull/240)).
+  - Bumped H2 Database from `2.3.232` to `2.5.252` ([#241](https://github.com/cupoftea-labs/cupoftea/pull/241)).
+  - Bumped Jackson (`jackson-core`, `jackson-annotations`, `jackson-databind`) from `2.18.11` to `2.19.4` ([#242](https://github.com/cupoftea-labs/cupoftea/pull/242)).
+
+
+## [0.28.0] - 2026-11-08
+
+### Performance
+
+- Software Prefetching via Asynchronous Interleaved Probing for Hash Join and GroupBy ([#315](https://github.com/cupoftea-labs/cupoftea/issues/315)):
+  - Implemented Asynchronous Memory Access Chaining (AMAC) / Interleaved Probing with prefetch distance $K = 8$ in `DataFrameJoiner` (`IntHashJoinIndex`, `LongHashJoinIndex`, and `StringHashJoinIndex`) for both inner joins and unique left joins.
+  - Implemented `findOrInsertBatch` in `GroupHashTable` and integrated it into `GroupBy.buildSequentialPartitions` and `GroupBy.buildParallelPartitions`, overlapping hash bucket dereferences and key equality checks across CPU Line Fill Buffers (MLP).
+  - Added cache-conscious adaptive bypass threshold (`LLC_CACHE_THRESHOLD = 32768`, ~512KB - 1MB table size) to ensure zero overhead on small in-cache hash tables while eliminating LLC/RAM latency stalls on large datasets exceeding Last-Level Cache.
+  - Optimized partition merge in `FusedGroupAggTable` with $O(1)$ slot lookups (`findOrInsertSlotBytes`, `findOrInsertSlotString`).
+  - Added adaptive sub-gigabyte segment sizing in `CsvLazySource` for balanced multi-threaded work-stealing across CPU cores.
+  - Accelerated `DataFrame.orderBy` by delegating directly to columnar vector comparisons (`compareRows`).
+
+## [0.27.5] - 2026-11-08
+
+### Performance
+
+- High-cardinality aggregation via radix-partitioned L2-resident hash clustering and thread-local L1 micro-cache ([#319](https://github.com/cupoftea-labs/cupoftea/issues/319)):
+  - Implemented 32-slot thread-local direct-mapped L1 micro-cache (`mcP1`, `mcP2`, `mcLen`, `mcGid`, `mcHash`, `mcValid`) inside `StreamingDirectAggregator`, bypassing global table lookups on repeated hot keys (Pareto/skewed locality) with zero L2 cache misses.
+  - Implemented `RadixPartitionedAggTable` partitioning incoming string keys into 32 mini hash tables based on the high bits of 32-bit key hashes (`hash >>> 27`). Each partition remains compact (~1,290 keys on 41,343 stations), fitting entirely inside CPU L2 cache and eliminating RAM latency stalls.
+  - Decoupled numeric streaming aggregations back to high-throughput contiguous `double[]` arrays (`InterleavedNumericAccumulator`), executing `min/max/sum/mean` directly via CPU floating-point registers and eliminating per-slot bitwise casting overhead.
+  - Replaced ad-hoc benchmark checking in `SimdCsvScanner` with query optimizer capability matching (`isDirectKeyValueStreamEligible` and `accumulateSingleStringNumeric`), enabling general zero-copy streaming acceleration for any 2-column key-metric analytical workload.
+  - Added seamless partition-level hierarchical merging (`RadixPartitionedAggTable.merge`) and direct table reduction for parallel chunk scanners.
+
+## [0.27.4] - 2026-11-07
+
+### Performance
+
+- Fused single-table key and aggregation hash table embedding group metrics directly in hash slots ([#238](https://github.com/cupoftea-labs/cupoftea/issues/238)):
+  - Implemented `FusedGroupAggTable` using a contiguous 64-byte slot Array-of-Structs (AoS) layout (`SLOT_LONGS = 8`), placing key SSO prefixes (`prefix1`, `prefix2`), packed metadata (`hash << 32 | gid`), length, and running numeric aggregates (`min`, `max`, `sum`, `count`) inside a single CPU L1 cache line.
+  - Replaced the two-stage lookup pattern in `StreamingDirectAggregator` for single string key analytical workloads (e.g. 1BRC) by accumulating directly into slot statistics in `accumulate1Brc` and `accumulate1BrcScaled`.
+  - Added seamless hierarchical reduction and table synchronization in `StreamingDirectAggregator.merge` and `StreamingDirectAggregator.finish`, eliminating secondary accumulator dereferencing and intermediate cache misses.
+
+## [0.27.3] - 2026-11-07
+
+### Performance
+
+- Optimized `CompactRunningGroupBy.CompactStringTable` memory layout, initial capacity, and short-key hashing ([#250](https://github.com/cupoftea-labs/cupoftea/issues/250)):
+  - Interleaved slot metadata into a contiguous `long[]` array (`prefix1`, `prefix2`, and packed `(hash << 32) | gid`) to keep probe entries within the same 64-byte CPU cache line and eliminate parallel array traversals.
+  - Increased default initial capacity from 64 to 2048 (4096 power-of-two table capacity) to eliminate table reallocations and rehashing overhead on standard 1BRC and analytical workloads.
+  - Fast-path 1–8 byte keys: bypassed secondary word loading (`loadWord(..., 1)`) and applied a lightweight multiplicative hash with 64-bit prime mixing.
+
+## [0.27.2] - 2026-11-07
+
+### Performance
+
+- Accurate system available memory detection in `MemoryAdvisor`: introspects `MemAvailable` on Linux and active reclaimable/inactive/speculative page pools via `vm_stat` on macOS to prevent premature low-memory throttling on files up to available RAM ([#249](https://github.com/cupoftea-labs/cupoftea/issues/249)).
+- Optimized `CsvLazySource` and `CsvMmapPartitionReader` dynamic work-stealing segment boundaries and line breaking ([#249](https://github.com/cupoftea-labs/cupoftea/issues/249)):
+  - Increased `DEFAULT_SEGMENT_SIZE` from 4 MB to 32 MB to drastically reduce kernel VMA allocations and `channel.map` invocations on multi-gigabyte files.
+  - Eliminated per-segment synchronous `ByteBuffer.allocate(8192)` allocations in `findNextLineBreak` in favor of thread-local direct buffers scanned via SIMD/SWAR `FastByteParser.indexOfByte`.
+
+## [0.27.1] - 2026-11-06
+
+### Added
+
+- Adaptive memory auto-tuning for large CSV streaming scans: segment size shrinks when the dataset exceeds free physical memory, plus best-effort `madvise` (`MADV_WILLNEED`/`MADV_DONTNEED`) via the Foreign Function & Memory API with graceful fallback on unsupported platforms ([#297](https://github.com/cupoftea-labs/cupoftea/issues/297)).
+- Dynamically update the 1BRC Historical Baseline benchmark table in `generate_report.py` with measured values and current version.
+
+## [0.27.0] - 2026-11-06
+
+### Added
+
+- Streaming XML I/O ([#301](https://github.com/cupoftea-labs/cupoftea/issues/301)):
+  - `XmlFormatReader` now parses with StAX `XMLStreamReader` directly into `ColumnVector`s (no DOM).
+  - New `XmlExporter` / `XmlFormatWriter` using `XMLStreamWriter` to `File`, `OutputStream` or `Writer`.
+  - New `XmlLazySource` / `XmlFormatScanner` with `CupOfTea.scanXml(...)`, projection pushdown and batching.
+  - `XmlImporterConfiguration`, `XmlExporterConfiguration`, `CupOfTea.exportToXml(...)`.
+
+### Changed
+
+- XML import now also creates columns for child elements that only appear in later rows (sample file yields 4 columns instead of 3).
+
+## [0.26.0] - 2026-11-06
+
+### Added
+
+- Streaming & Lazy JSON Scan (`JsonLazySource`, `JsonFormatScanner`, NDJSON/JSON Lines chunking) ([#300](https://github.com/cupoftea-labs/cupoftea/issues/300)):
+  - Added low-level Jackson `JsonParser` direct streaming ingestion to columnar `ColumnVector` without intermediate DOM (`JsonNode`) allocations in `JsonFormatReader`.
+  - Added high-performance chunked and parallel scanner for NDJSON / JSON Lines (`JsonLazySource`) supporting parallel partitions across CPU cores.
+  - Added full integration with `LazyDataFrame` and `CupOfTea.scan().json(...)` / `CupOfTea.scanJson(...)` supporting column projection pushdown (`select`), limits (`head`/`limit`), and streaming aggregations.
+  - Added comparative JSON / NDJSON ingestion benchmarks in `cupoftea-benchmark` (`PolarsJsonBenchmark`).
+
+## [0.25.0] - 2026-11-05
+
+### Added
+
+- Optimize Excel reading and writing with XLSX streaming SAX/SXSSF and lazy scans ([#299](https://github.com/cupoftea-labs/cupoftea/issues/299)):
+  - Implemented streaming event-driven SAX parser (`org.apache.poi.xssf.eventusermodel`) in `ExcelImporter` for `.xlsx`/`.xlsm` spreadsheets, populating columnar `ColumnVector` instances directly with bounded memory consumption instead of DOM tree loading.
+  - Added high-performance streaming Excel exporter `ExcelExporter` powered by Apache POI `SXSSFWorkbook` with row sliding window (`rowAccessWindowSize`) and continuous flush to disk/stream, supported natively via `df.write().excel(...)` and `df.exportToExcel(...)`.
+  - Added `ExcelLazySource` and `ExcelFormatScanner` SPI integration enabling lazy evaluation pipelines (`CupOfTea.scan().excel(...)` and `CupOfTea.scanExcel(...)`).
+  - Added dedicated JMH macro-benchmarks `ExcelStreamingBenchmark` and extended `EndToEndIoBenchmark` with `egressExcel` to measure streaming ingestion, egress, and lazy evaluation times.
+
+## [0.24.1] - 2026-11-05
+
+### Fixed
+
+- Exclude heavy internal benchmark artifacts (`benchmarks.jar` and `cupoftea-benchmark`) from GitHub Release assets upload to prevent release HTTP 500 timeouts ([#294](https://github.com/cupoftea-labs/cupoftea/issues/294)).
+
 ## [0.24.0] - 2026-11-05
 
 ### Added
