@@ -63,11 +63,27 @@ public class LazyDataFrameWriter {
     // --- Parquet ---
 
     public void parquet(String path) {
+        if (path != null && path.contains("://")) {
+            write("parquet", buildOptions().path(path).build());
+            return;
+        }
         parquet(new File(path));
     }
 
     public void parquet(File file) {
         write("parquet", buildOptions().file(file).build());
+    }
+
+    public void parquet(File file, Object configuration) {
+        write("parquet", buildOptions().file(file).option("configuration", configuration).build());
+    }
+
+    public void parquet(String path, Object configuration) {
+        if (path != null && path.contains("://")) {
+            write("parquet", buildOptions().path(path).option("configuration", configuration).build());
+            return;
+        }
+        parquet(new File(path), configuration);
     }
 
     // --- CSV ---

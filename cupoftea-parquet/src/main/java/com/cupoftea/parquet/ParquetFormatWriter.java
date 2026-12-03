@@ -29,8 +29,10 @@ public class ParquetFormatWriter implements FormatWriter {
             throw new ExportException("Target file or path must be provided");
         }
 
+        ParquetWriteConfiguration config = ParquetWriteConfiguration.fromWriteOptions(options);
+
         CupOfTea cot = new CupOfTea(dataFrame);
         ParquetExporter exporter = new ParquetExporter(cot);
-        exporter.exportToParquet(file);
+        exporter.exportToParquet(file, config);
     }
 }
