@@ -157,6 +157,22 @@ public interface LazyDataFrame {
     }
 
     /**
+     * Streams this lazy plan directly to a Parquet file using the given write configuration
+     * without collecting the full DataFrame in memory.
+     */
+    default void sinkParquet(String path, Object configuration) {
+        write().parquet(path, configuration);
+    }
+
+    /**
+     * Streams this lazy plan directly to a Parquet file using the given write configuration
+     * without collecting the full DataFrame in memory.
+     */
+    default void sinkParquet(File file, Object configuration) {
+        write().parquet(file, configuration);
+    }
+
+    /**
      * Returns a human-readable description of the lazy execution plan.
      */
     String explain();
