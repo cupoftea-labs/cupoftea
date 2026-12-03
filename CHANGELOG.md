@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-02
+
+### Added
+
+- Streaming Parquet concatenation and appender API without full in-memory rewrite ([#337](https://github.com/cupoftea-labs/cupoftea/issues/337)):
+  - Added `CupOfTea.parquet().concat(...)` fluent API (`ParquetOperations` / `ParquetConcatBuilder`) backed by the new `FormatConcatenator` SPI and `FormatRegistry`.
+  - Added `ParquetAppender` (`open`, `appendParquetFile`, `appendBatch`, `close`) in `cupoftea-parquet`, transferring compressed column chunks directly via `ParquetFileWriter.appendRowGroups` with `O(column-chunk buffer + footer metadata)` bounded heap usage.
+  - Added strict fail-fast schema validation (`SchemaMismatchException` naming both file and field on column name, order, physical/logical type, fixed length, or repetition/nullability mismatch) and clean skipping of 0-row valid-schema parts.
+
 ## [0.33.0] - 2026-12-02
 
 ### Added

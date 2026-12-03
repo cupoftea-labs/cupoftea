@@ -631,4 +631,43 @@ public class ParquetExporter implements IParquetExporter {
             rg.close();
         }
     }
+
+    /**
+     * Builds a default Parquet {@link MessageType} schema from CupOfTea column headers.
+     */
+    public static MessageType buildSchema(List<Column> headers) {
+        org.apache.parquet.schema.Types.MessageTypeBuilder builder = org.apache.parquet.schema.Types.buildMessage();
+        for (Column col : headers) {
+            Class<?> columnType = col.columnType();
+            if (columnType == Integer.class || columnType == int.class) {
+                builder.optional(org.apache.parquet.schema.PrimitiveType.PrimitiveTypeName.INT32).named(col.columnName());
+            } else if (columnType == Long.class || columnType == long.class) {
+                builder.optional(org.apache.parquet.schema.PrimitiveType.PrimitiveTypeName.INT64).named(col.columnName());
+            } else if (columnType == Double.class || columnType == double.class) {
+                builder.optional(org.apache.parquet.schema.PrimitiveType.PrimitiveTypeName.DOUBLE).named(col.columnName());
+            } else if (columnType == Float.class || columnType == float.class) {
+                builder.optional(org.apache.parquet.schema.PrimitiveType.PrimitiveTypeName.FLOAT).named(col.columnName());
+            } else if (columnType == Boolean.class || columnType == boolean.class) {
+                builder.optional(org.apache.parquet.schema.PrimitiveType.PrimitiveTypeName.BOOLEAN).named(col.columnName());
+            } else {
+                builder.optional(org.apache.parquet.schema.PrimitiveType.PrimitiveTypeName.BINARY)
+                        .as(org.apache.parquet.schema.LogicalTypeAnnotation.stringType())
+                        .named(col.columnName());
+            }
+        }
+        return builder.named("DataFrame");
+    }
+
+    /**
+     * Encodes and writes the given {@link IDataFrame} as a row group into an open {@link ParquetFileWriter}.
+     */
+    public static void writeRowGroups(IDataFrame df, List<Column> headers, MessageType schema,
+                                      ParquetProperties props, ParquetFileWriter fileWriter) throws IOException {
+        int rowCount = df.size();
+        if (rowCount == 0) {
+            return;
+        }
+        exportSingleRowGroup(df, headers, schema, props, new Configuration(),
+                CompressionCodecName.SNAPPY, Collections.emptyMap(), 0, rowCount, fileWriter);
+    }
 }

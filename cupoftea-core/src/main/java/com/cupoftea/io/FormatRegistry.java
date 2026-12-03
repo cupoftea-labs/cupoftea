@@ -7,13 +7,14 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.cupoftea.exceptions.ExportException;
 import com.cupoftea.exceptions.ImportException;
+import com.cupoftea.spi.FormatConcatenator;
 import com.cupoftea.spi.FormatReader;
 import com.cupoftea.spi.FormatScanner;
 import com.cupoftea.spi.FormatWriter;
 import com.cupoftea.spi.StreamingFormatWriter;
 
 /**
- * Registry and runtime discovery hub for format readers, writers, and scanners using {@link ServiceLoader}.
+ * Registry and runtime discovery hub for format readers, writers, scanners, and concatenators using {@link ServiceLoader}.
  */
 public final class FormatRegistry {
 
@@ -21,6 +22,7 @@ public final class FormatRegistry {
     private static final Map<String, FormatWriter> WRITERS = new ConcurrentHashMap<>();
     private static final Map<String, StreamingFormatWriter> STREAMING_WRITERS = new ConcurrentHashMap<>();
     private static final Map<String, FormatScanner> SCANNERS = new ConcurrentHashMap<>();
+    private static final Map<String, FormatConcatenator> CONCATENATORS = new ConcurrentHashMap<>();
     private static volatile boolean loaded = false;
 
     private FormatRegistry() {
@@ -45,6 +47,7 @@ public final class FormatRegistry {
         WRITERS.clear();
         STREAMING_WRITERS.clear();
         SCANNERS.clear();
+        CONCATENATORS.clear();
         for (FormatReader reader : ServiceLoader.load(FormatReader.class)) {
             READERS.put(reader.format().toLowerCase(), reader);
         }
@@ -56,6 +59,9 @@ public final class FormatRegistry {
         }
         for (FormatScanner scanner : ServiceLoader.load(FormatScanner.class)) {
             SCANNERS.put(scanner.format().toLowerCase(), scanner);
+        }
+        for (FormatConcatenator concatenator : ServiceLoader.load(FormatConcatenator.class)) {
+            CONCATENATORS.put(concatenator.format().toLowerCase(), concatenator);
         }
     }
 
@@ -136,6 +142,26 @@ public final class FormatRegistry {
     public static void registerStreamingWriter(StreamingFormatWriter writer) {
         if (writer != null && writer.format() != null) {
             STREAMING_WRITERS.put(writer.format().toLowerCase(), writer);
+        }
+    }
+
+    public static Optional<FormatConcatenator> getConcatenator(String format) {
+        if (format == null) {
+            return Optional.empty();
+        }
+        ensureLoaded();
+        return Optional.ofNullable(CONCATENATORS.get(format.toLowerCase()));
+    }
+
+    public static FormatConcatenator requireConcatenator(String format) {
+        return getConcatenator(format).orElseThrow(() -> new ExportException(
+                "No format concatenator found for format '" + format +
+                "'. Ensure the optional module 'cupoftea-" + format + "' is included in your dependencies."));
+    }
+
+    public static void registerConcatenator(FormatConcatenator concatenator) {
+        if (concatenator != null && concatenator.format() != null) {
+            CONCATENATORS.put(concatenator.format().toLowerCase(), concatenator);
         }
     }
 }
