@@ -10,8 +10,24 @@ import java.time.LocalDateTime;
 import java.util.Date;
 
 import com.cupoftea.table.Column;
+import com.cupoftea.table.DataType;
 import com.cupoftea.table.Schema;
 
+/**
+ * Maps JDBC {@link ResultSetMetaData} and {@link Types} to CupOfTea {@link Schema} / {@link DataType}s
+ * and vice versa.
+ * <p>
+ * Dialect caveats:
+ * <ul>
+ *     <li><b>MySQL {@code TINYINT(1)}</b>: Connector/J maps {@code TINYINT(1)} to {@code Types.BIT} (boolean)
+ *     by default ({@code tinyInt1isBit=true}). Set {@code tinyInt1isBit=false} in the JDBC URL if you
+ *     need numeric {@code TINYINT} values instead of {@code BOOLEAN}.</li>
+ *     <li><b>MySQL zero-dates ({@code 0000-00-00})</b>: Configure {@code zeroDateTimeBehavior=CONVERT_TO_NULL}
+ *     in the JDBC URL so invalid zero-dates become {@code null} instead of throwing {@link SQLException}.</li>
+ *     <li><b>Unsigned integers</b>: Unsigned {@code INT} ({@code Types.INTEGER} with {@code isSigned == false})
+ *     is promoted to {@link Long} ({@link DataType#LONG}) to preserve values above {@link Integer#MAX_VALUE}.</li>
+ * </ul>
+ */
 public final class SqlTypeMapping {
 
     private SqlTypeMapping() {
@@ -26,22 +42,41 @@ public final class SqlTypeMapping {
                 colName = metaData.getColumnName(i);
             }
             int sqlType = metaData.getColumnType(i);
-            Class<?> javaType = mapSqlTypeToJavaClass(sqlType);
+            boolean signed = true;
+            try {
+                signed = metaData.isSigned(i);
+            } catch (SQLException ignored) {
+                // Some JDBC drivers do not implement isSigned() for all column types
+            }
+            Class<?> javaType = mapSqlTypeToJavaClass(sqlType, signed);
             boolean nullable = metaData.isNullable(i) != ResultSetMetaData.columnNoNulls;
             columns[i - 1] = new Column(colName, javaType, nullable);
         }
         return Schema.of(columns);
     }
 
+    public static DataType mapSqlTypeToDataType(int sqlType) {
+        return DataType.fromJavaType(mapSqlTypeToJavaClass(sqlType, true));
+    }
+
+    public static DataType mapSqlTypeToDataType(int sqlType, boolean signed) {
+        return DataType.fromJavaType(mapSqlTypeToJavaClass(sqlType, signed));
+    }
+
     public static Class<?> mapSqlTypeToJavaClass(int sqlType) {
+        return mapSqlTypeToJavaClass(sqlType, true);
+    }
+
+    public static Class<?> mapSqlTypeToJavaClass(int sqlType, boolean signed) {
         switch (sqlType) {
             case Types.BIT:
             case Types.BOOLEAN:
                 return Boolean.class;
             case Types.TINYINT:
             case Types.SMALLINT:
-            case Types.INTEGER:
                 return Integer.class;
+            case Types.INTEGER:
+                return signed ? Integer.class : Long.class;
             case Types.BIGINT:
                 return Long.class;
             case Types.FLOAT:
@@ -55,8 +90,9 @@ public final class SqlTypeMapping {
             case Types.DATE:
                 return LocalDate.class;
             case Types.TIMESTAMP:
-            case Types.TIMESTAMP_WITH_TIMEZONE:
                 return LocalDateTime.class;
+            case Types.TIMESTAMP_WITH_TIMEZONE:
+                return Instant.class;
             case Types.TIME:
             case Types.TIME_WITH_TIMEZONE:
             case Types.CHAR:
