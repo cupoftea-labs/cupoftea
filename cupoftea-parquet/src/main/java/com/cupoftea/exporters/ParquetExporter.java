@@ -38,6 +38,7 @@ import org.apache.parquet.schema.MessageType;
 import org.apache.parquet.schema.PrimitiveType.PrimitiveTypeName;
 import org.apache.parquet.schema.Type;
 import org.apache.parquet.schema.Types;
+import org.jetbrains.annotations.ApiStatus;
 
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.ExportException;
@@ -45,6 +46,7 @@ import com.cupoftea.exporters.interfaces.IParquetExporter;
 import com.cupoftea.parquet.ArrowSchemaMetadataWriter;
 import com.cupoftea.parquet.ParquetWriteConfiguration;
 import com.cupoftea.table.Column;
+import com.cupoftea.table.Schema;
 import com.cupoftea.table.interfaces.IDataFrame;
 import com.cupoftea.table.vector.BooleanColumnVector;
 import com.cupoftea.table.vector.ColumnVector;
@@ -102,9 +104,10 @@ public class ParquetExporter implements IParquetExporter {
             IDataFrame df = this.dataFrame.getDataFrame();
             int rowCount = df.size();
             List<Column> headers = resolveEffectiveHeaders(df, config);
-            Map<String, int[]> decimalPrecisionScale = resolveDecimalPrecisionScale(df, headers, config);
+            List<ColumnVector> vectors = resolveVectors(df, headers);
+            Map<String, int[]> decimalPrecisionScale = resolveDecimalPrecisionScale(headers, vectors, config);
 
-            MessageType schema = buildParquetSchema(headers, df, decimalPrecisionScale);
+            MessageType schema = buildParquetSchemaFromVectors(headers, vectors, decimalPrecisionScale);
 
             ParquetProperties props = buildParquetProperties(config);
             Configuration hadoopConf = buildHadoopConfiguration(config);
@@ -128,11 +131,11 @@ public class ParquetExporter implements IParquetExporter {
 
             int parallelism = ParallelVectorEngine.getParallelism(executor);
             if (rowCount >= PARALLEL_ROW_THRESHOLD && parallelism > 1) {
-                exportParallelRowGroups(df, headers, schema, props, hadoopConf, codecName,
+                exportParallelRowGroups(headers, vectors, schema, props, hadoopConf, codecName,
                         decimalPrecisionScale, rowCount, fileWriter, executor, parallelism);
             } else {
-                exportSingleRowGroup(df, headers, schema, props, hadoopConf, codecName,
-                        decimalPrecisionScale, 0, rowCount, fileWriter);
+                writeRowGroup(headers, vectors, 0, rowCount, schema, props, hadoopConf, codecName,
+                        decimalPrecisionScale, fileWriter);
             }
 
             Map<String, String> footerMetadata = buildFooterMetadata(headers, decimalPrecisionScale, config);
@@ -154,7 +157,7 @@ public class ParquetExporter implements IParquetExporter {
      * Builds a Parquet {@link MessageType} from CupOfTea {@link Column} definitions.
      */
     public static MessageType buildParquetSchema(List<Column> headers) {
-        return buildParquetSchema(headers, null, Collections.emptyMap());
+        return buildParquetSchemaFromVectors(headers, null, Collections.emptyMap());
     }
 
     /**
@@ -164,9 +167,21 @@ public class ParquetExporter implements IParquetExporter {
             List<Column> headers,
             IDataFrame df,
             Map<String, int[]> decimalPrecisionScale) {
+        return buildParquetSchemaFromVectors(headers, resolveVectors(df, headers), decimalPrecisionScale);
+    }
+
+    /**
+     * Builds a Parquet {@link MessageType} from CupOfTea {@link Column} definitions and {@link ColumnVector}s.
+     */
+    @ApiStatus.Experimental
+    public static MessageType buildParquetSchemaFromVectors(
+            List<Column> headers,
+            List<ColumnVector> vectors,
+            Map<String, int[]> decimalPrecisionScale) {
         Types.MessageTypeBuilder builder = Types.buildMessage();
-        for (Column col : headers) {
-            ColumnVector vec = df != null ? df.getColumnVector(col.columnName()) : null;
+        for (int i = 0; i < headers.size(); i++) {
+            Column col = headers.get(i);
+            ColumnVector vec = (vectors != null && i < vectors.size()) ? vectors.get(i) : null;
             Type.Repetition repetition = (!col.nullable() && (vec == null || vec.getNullCount() == 0))
                     ? Type.Repetition.REQUIRED
                     : Type.Repetition.OPTIONAL;
@@ -234,16 +249,94 @@ public class ParquetExporter implements IParquetExporter {
         return df != null ? df.getHeaders() : Collections.emptyList();
     }
 
+    /**
+     * Resolves the {@link ColumnVector}s matching {@code headers} in order.
+     */
+    public static List<ColumnVector> resolveVectors(IDataFrame df, List<Column> headers) {
+        if (df == null || headers == null || headers.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<ColumnVector> vectors = new ArrayList<>(headers.size());
+        for (Column col : headers) {
+            vectors.add(df.getColumnVector(col.columnName()));
+        }
+        return vectors;
+    }
+
+    /**
+     * Resolves the effective headers for a columnar batch, honoring {@link ParquetWriteConfiguration#getSchema()} if set.
+     */
+    @ApiStatus.Experimental
+    public static List<Column> resolveEffectiveHeaders(Schema schema, ParquetWriteConfiguration config) {
+        if (config != null && config.getSchema() != null && !config.getSchema().isEmpty()) {
+            List<Column> configured = config.getSchema().getColumns();
+            if (schema != null && !schema.isEmpty()) {
+                for (Column col : configured) {
+                    if (schema.indexOf(col.columnName()) < 0) {
+                        throw new ExportException("Column in configured schema not found in batch Schema: " + col.columnName());
+                    }
+                }
+            }
+            return configured;
+        }
+        return schema != null ? schema.getColumns() : Collections.emptyList();
+    }
+
+    /**
+     * Aligns {@code columns} from {@code sourceSchema} to match {@code targetHeaders} order.
+     */
+    @ApiStatus.Experimental
+    public static List<ColumnVector> alignVectors(Schema sourceSchema, List<ColumnVector> columns, List<Column> targetHeaders) {
+        if (targetHeaders == null || targetHeaders.isEmpty()) {
+            return Collections.emptyList();
+        }
+        if (columns == null) {
+            return Collections.nCopies(targetHeaders.size(), null);
+        }
+        if (sourceSchema == null || sourceSchema.getColumns().equals(targetHeaders)) {
+            if (columns.size() >= targetHeaders.size()) {
+                return columns.subList(0, targetHeaders.size());
+            }
+        }
+        List<ColumnVector> aligned = new ArrayList<>(targetHeaders.size());
+        for (Column target : targetHeaders) {
+            int idx = sourceSchema != null ? sourceSchema.indexOf(target.columnName()) : -1;
+            if (idx >= 0 && idx < columns.size()) {
+                aligned.add(columns.get(idx));
+            } else {
+                ColumnVector found = null;
+                for (ColumnVector vec : columns) {
+                    if (vec != null && target.columnName().equals(vec.getName())) {
+                        found = vec;
+                        break;
+                    }
+                }
+                if (found == null) {
+                    throw new ExportException("Column in configured schema not found in columnar batch: " + target.columnName());
+                }
+                aligned.add(found);
+            }
+        }
+        return aligned;
+    }
+
     public static Map<String, int[]> resolveDecimalPrecisionScale(
             IDataFrame df, List<Column> headers, ParquetWriteConfiguration config) {
+        return resolveDecimalPrecisionScale(headers, resolveVectors(df, headers), config);
+    }
+
+    @ApiStatus.Experimental
+    public static Map<String, int[]> resolveDecimalPrecisionScale(
+            List<Column> headers, List<ColumnVector> vectors, ParquetWriteConfiguration config) {
         Map<String, int[]> result = new LinkedHashMap<>();
         ParquetWriteConfiguration effectiveConfig = config != null ? config : ParquetWriteConfiguration.defaults();
-        for (Column col : headers) {
+        for (int i = 0; i < headers.size(); i++) {
+            Column col = headers.get(i);
             if (col.columnType() == BigDecimal.class) {
                 int precision = effectiveConfig.getDecimalPrecision();
                 int scale = effectiveConfig.getDecimalScale();
                 if (scale < 0) {
-                    ColumnVector vec = df != null ? df.getColumnVector(col.columnName()) : null;
+                    ColumnVector vec = (vectors != null && i < vectors.size()) ? vectors.get(i) : null;
                     scale = inferMaxDecimalScale(vec, DEFAULT_DECIMAL_SCALE);
                 }
                 result.put(col.columnName(), new int[]{precision, scale});
@@ -334,7 +427,7 @@ public class ParquetExporter implements IParquetExporter {
         }
     }
 
-    private void exportParallelRowGroups(IDataFrame df, List<Column> headers, MessageType schema,
+    private void exportParallelRowGroups(List<Column> headers, List<ColumnVector> vectors, MessageType schema,
                                          ParquetProperties props, Configuration hadoopConf,
                                          CompressionCodecName codecName,
                                          Map<String, int[]> decimalPrecisionScale,
@@ -349,13 +442,8 @@ public class ParquetExporter implements IParquetExporter {
             final int end = Math.min(rowCount, (i + 1) * chunkSize);
             if (start >= end) continue;
 
-            tasks.add(new Callable<EncodedRowGroup>() {
-                @Override
-                public EncodedRowGroup call() throws IOException {
-                    return encodeRowGroup(df, headers, schema, props, hadoopConf, codecName,
-                            decimalPrecisionScale, start, end);
-                }
-            });
+            tasks.add(() -> encodeRowGroup(headers, vectors, schema, props, hadoopConf, codecName,
+                    decimalPrecisionScale, start, end));
         }
 
         try {
@@ -379,7 +467,7 @@ public class ParquetExporter implements IParquetExporter {
         }
     }
 
-    private static EncodedRowGroup encodeRowGroup(IDataFrame df, List<Column> headers, MessageType schema,
+    private static EncodedRowGroup encodeRowGroup(List<Column> headers, List<ColumnVector> vectors, MessageType schema,
                                            ParquetProperties props, Configuration hadoopConf,
                                            CompressionCodecName codecName,
                                            Map<String, int[]> decimalPrecisionScale,
@@ -398,11 +486,11 @@ public class ParquetExporter implements IParquetExporter {
         ColumnWriteStore columnStore = props.newColumnWriteStore(schema, pageStore);
         int count = end - start;
 
-        int colIdx = 0;
-        for (Column col : headers) {
-            ColumnDescriptor cd = schema.getColumns().get(colIdx++);
+        for (int colIdx = 0; colIdx < headers.size(); colIdx++) {
+            Column col = headers.get(colIdx);
+            ColumnDescriptor cd = schema.getColumns().get(colIdx);
             ColumnWriter cw = columnStore.getColumnWriter(cd);
-            ColumnVector vec = df.getColumnVector(col.columnName());
+            ColumnVector vec = (vectors != null && colIdx < vectors.size()) ? vectors.get(colIdx) : null;
             int maxDl = cd.getMaxDefinitionLevel();
             Class<?> targetType = col.columnType();
 
@@ -620,7 +708,26 @@ public class ParquetExporter implements IParquetExporter {
                                       Map<String, int[]> decimalPrecisionScale,
                                       int start, int end,
                                       ParquetFileWriter fileWriter) throws IOException {
-        EncodedRowGroup rg = encodeRowGroup(df, headers, schema, props, hadoopConf, codecName,
+        writeRowGroup(headers, resolveVectors(df, headers), start, end, schema, props,
+                hadoopConf, codecName, decimalPrecisionScale, fileWriter);
+    }
+
+    /**
+     * Encodes a slice {@code [start, end)} of {@link ColumnVector}s directly into Parquet column pages
+     * and flushes the resulting row group to {@code fileWriter} without row materialization.
+     */
+    @ApiStatus.Experimental
+    public static void writeRowGroup(List<Column> headers, List<ColumnVector> vectors,
+                                     int start, int end,
+                                     MessageType schema,
+                                     ParquetProperties props, Configuration hadoopConf,
+                                     CompressionCodecName codecName,
+                                     Map<String, int[]> decimalPrecisionScale,
+                                     ParquetFileWriter fileWriter) throws IOException {
+        if (start >= end) {
+            return;
+        }
+        EncodedRowGroup rg = encodeRowGroup(headers, vectors, schema, props, hadoopConf, codecName,
                 decimalPrecisionScale, start, end);
         try {
             int count = end - start;
@@ -630,6 +737,37 @@ public class ParquetExporter implements IParquetExporter {
         } finally {
             rg.close();
         }
+    }
+
+    /**
+     * Convenience overload for custom sinks that manage their own {@link ParquetFileWriter}
+     * and want to reuse CupOfTea's vector-to-page-store encoder with {@link ParquetWriteConfiguration}.
+     */
+    @ApiStatus.Experimental
+    public static void writeRowGroup(Schema schema, List<ColumnVector> columns,
+                                     int rowCount,
+                                     MessageType parquetSchema,
+                                     ParquetWriteConfiguration config,
+                                     ParquetFileWriter fileWriter) throws IOException {
+        if (rowCount <= 0) {
+            return;
+        }
+        ParquetWriteConfiguration effectiveConfig = config != null ? config : ParquetWriteConfiguration.defaults();
+        List<Column> headers = resolveEffectiveHeaders(schema, effectiveConfig);
+        List<ColumnVector> aligned = alignVectors(schema, columns, headers);
+        Map<String, int[]> decimalPrecisionScale = resolveDecimalPrecisionScale(headers, aligned, effectiveConfig);
+        writeRowGroup(
+                headers,
+                aligned,
+                0,
+                rowCount,
+                parquetSchema,
+                buildParquetProperties(effectiveConfig),
+                buildHadoopConfiguration(effectiveConfig),
+                effectiveConfig.getCompression().toParquetCodec(),
+                decimalPrecisionScale,
+                fileWriter
+        );
     }
 
     /**

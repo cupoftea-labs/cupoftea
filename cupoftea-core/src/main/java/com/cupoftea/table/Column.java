@@ -17,6 +17,13 @@ public record Column (
         return nullable;
     }
 
+    /**
+     * Returns the logical {@link DataType} tag corresponding to this column's Java type.
+     */
+    public DataType dataType() {
+        return DataType.fromJavaType(columnType);
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
