@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.0] - 2026-12-02
+
+### Added
+
+- Dialect-aware JDBC `ResultSetMetaData` → CupOfTea `Schema` mapping before spill ([#336](https://github.com/cupoftea-labs/cupoftea/issues/336)):
+  - Added `SqlDialect` (`GENERIC`, `MYSQL`, `H2`, `POSTGRES`) and `SqlScanOptions` (`dialect`, `mapTinyInt1ToBoolean`, `mapUnsignedToWiderType`, `zeroDateBehavior`, `inferNullability`, `schema`).
+  - Updated `SqlTypeMapping` with dialect-aware mapping (`DATE -> LocalDate`, `TIMESTAMP -> LocalDateTime`, `TIMESTAMP_WITH_TIMEZONE -> Instant`, `TINYINT(1) -> Boolean` for MySQL, `INT UNSIGNED -> Long`, `BIGINT UNSIGNED -> BigDecimal`, Postgres `uuid`/`jsonb -> String`), explicit `Schema` override validation (`resolveSchema`), and zero-date handling (`extractValue`).
+  - Wired `SqlScanOptions` through `SqlFormatScanner`, `SqlLazySource`, `SqlPartitionReader`, `SqlFormatReader`, and `SqlImporter` so `lazy.getSchema()` is stable before the first batch or on empty `ResultSet`s.
+  - Documented the JDBC type mapping matrix and dialect edge cases in [docs/formats/sql.md](docs/formats/sql.md).
+
 ## [0.32.0] - 2026-12-02
 
 ### Added

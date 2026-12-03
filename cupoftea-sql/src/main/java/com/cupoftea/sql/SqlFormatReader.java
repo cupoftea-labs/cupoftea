@@ -30,7 +30,7 @@ public class SqlFormatReader implements FormatReader {
                 : new CupOfTea();
 
         SqlImporter importer = new SqlImporter(target);
-        SqlImporterConfiguration config = options.getOption("configuration", new SqlImporterConfiguration());
+        SqlImporterConfiguration config = resolveConfig(options);
 
         Object rsObj = options.getOption("resultSet");
         if (rsObj instanceof ResultSet) {
@@ -66,5 +66,25 @@ public class SqlFormatReader implements FormatReader {
         }
 
         throw new ImportException("Invalid ReadOptions for SQL format. Must provide 'resultSet', or 'connection'/'dataSource' with 'query' or 'table'.");
+    }
+
+    private static SqlImporterConfiguration resolveConfig(ReadOptions options) {
+        Object cfgOpt = options.getOption("configuration");
+        Object sqlOpt = options.getOption("sql");
+        SqlImporterConfiguration config;
+        if (cfgOpt instanceof SqlImporterConfiguration sic) {
+            config = sic;
+        } else if (cfgOpt instanceof SqlScanOptions sso) {
+            config = sso.toImporterConfiguration();
+        } else if (sqlOpt instanceof SqlScanOptions sso) {
+            config = sso.toImporterConfiguration();
+        } else {
+            config = new SqlImporterConfiguration();
+        }
+
+        if (options.getSchema() != null && !options.getSchema().isEmpty() && config.getSchema() == null) {
+            config.setSchema(com.cupoftea.table.Schema.of(options.getSchema()));
+        }
+        return config;
     }
 }
