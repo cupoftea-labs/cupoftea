@@ -174,7 +174,7 @@ public class ParquetImporter implements IParquetImporter {
         }
     }
 
-    private static void readColumnValue(ColumnDescriptor cd, ColumnReader cr, ColumnVector vec) {
+    public static void readColumnValue(ColumnDescriptor cd, ColumnReader cr, ColumnVector vec) {
         PrimitiveType pt = cd.getPrimitiveType();
         LogicalTypeAnnotation lta = pt.getLogicalTypeAnnotation();
 

@@ -10,7 +10,7 @@ The `cupoftea-parquet` module integrates [Apache Parquet](https://parquet.apache
 <dependency>
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-parquet</artifactId>
-    <version>0.31.0</version>
+    <version>0.32.0</version>
 </dependency>
 ```
 
@@ -66,6 +66,25 @@ ParquetWriteConfiguration conf = ParquetWriteConfiguration.builder()
 df.write().option("configuration", conf).parquet("lake/processed_events.parquet");
 // or:
 df.write().parquet("lake/processed_events.parquet", conf);
+```
+
+### Streaming & Eager Parity
+
+Streaming writes (`ParquetStreamingWriter` / `BatchSink`) and eager writes (`ParquetExporter`) share the same code path for logical type mapping, compression codec/level, writer version, page/row-group sizing, and `ARROW:schema` / extra footer metadata. On-disk layout is contract-identical between both paths (modulo row-group boundaries, where streaming writes one row group per batch):
+
+```java
+// Streaming via LazyDataFrameWriter
+CupOfTea.scan()
+        .batchSize(10_000)
+        .resultSet(rs)
+        .write()
+        .parquet("lake/processed_events.parquet", conf);
+
+// Or via sinkParquet / sinkTo
+CupOfTea.scan()
+        .parquet("lake/raw.parquet")
+        .leftJoin(totals, "grp")
+        .sinkParquet("lake/enriched.parquet", conf);
 ```
 
 ---
