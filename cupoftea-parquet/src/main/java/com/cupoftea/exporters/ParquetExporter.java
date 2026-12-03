@@ -106,13 +106,7 @@ public class ParquetExporter implements IParquetExporter {
 
             MessageType schema = buildParquetSchema(headers, df, decimalPrecisionScale);
 
-            ParquetProperties props = ParquetProperties.builder()
-                    .withWriterVersion(config.getWriterVersion().toParquetWriterVersion())
-                    .withDictionaryEncoding(config.isDictionaryEncoding())
-                    .withPageSize(config.getPageSize())
-                    .withDictionaryPageSize(config.getDictionaryPageSize())
-                    .build();
-
+            ParquetProperties props = buildParquetProperties(config);
             Configuration hadoopConf = buildHadoopConfiguration(config);
             CompressionCodecName codecName = config.getCompression().toParquetCodec();
 
@@ -141,16 +135,7 @@ public class ParquetExporter implements IParquetExporter {
                         decimalPrecisionScale, 0, rowCount, fileWriter);
             }
 
-            Map<String, String> footerMetadata = new LinkedHashMap<>();
-            if (config.isEmitArrowSchema()) {
-                footerMetadata.put(
-                        ArrowSchemaMetadataWriter.ARROW_SCHEMA_KEY,
-                        ArrowSchemaMetadataWriter.encodeArrowSchema(
-                                headers, decimalPrecisionScale, config.isStringAsLargeUtf8()
-                        )
-                );
-            }
-            footerMetadata.putAll(config.getExtraMetadata());
+            Map<String, String> footerMetadata = buildFooterMetadata(headers, decimalPrecisionScale, config);
 
             fileWriter.end(footerMetadata);
             fileWriter.close();
@@ -234,33 +219,67 @@ public class ParquetExporter implements IParquetExporter {
         return builder.named("DataFrame");
     }
 
-    private static List<Column> resolveEffectiveHeaders(IDataFrame df, ParquetWriteConfiguration config) {
-        if (config.getSchema() != null && !config.getSchema().isEmpty()) {
+    public static List<Column> resolveEffectiveHeaders(IDataFrame df, ParquetWriteConfiguration config) {
+        if (config != null && config.getSchema() != null && !config.getSchema().isEmpty()) {
             List<Column> configured = config.getSchema().getColumns();
-            for (Column col : configured) {
-                if (df.getColumnVector(col.columnName()) == null) {
-                    throw new ExportException("Column in configured schema not found in DataFrame: " + col.columnName());
+            if (df != null) {
+                for (Column col : configured) {
+                    if (df.getColumnVector(col.columnName()) == null) {
+                        throw new ExportException("Column in configured schema not found in DataFrame: " + col.columnName());
+                    }
                 }
             }
             return configured;
         }
-        return df.getHeaders();
+        return df != null ? df.getHeaders() : Collections.emptyList();
     }
 
-    private static Map<String, int[]> resolveDecimalPrecisionScale(
+    public static Map<String, int[]> resolveDecimalPrecisionScale(
             IDataFrame df, List<Column> headers, ParquetWriteConfiguration config) {
         Map<String, int[]> result = new LinkedHashMap<>();
+        ParquetWriteConfiguration effectiveConfig = config != null ? config : ParquetWriteConfiguration.defaults();
         for (Column col : headers) {
             if (col.columnType() == BigDecimal.class) {
-                int precision = config.getDecimalPrecision();
-                int scale = config.getDecimalScale();
+                int precision = effectiveConfig.getDecimalPrecision();
+                int scale = effectiveConfig.getDecimalScale();
                 if (scale < 0) {
-                    scale = inferMaxDecimalScale(df.getColumnVector(col.columnName()), DEFAULT_DECIMAL_SCALE);
+                    ColumnVector vec = df != null ? df.getColumnVector(col.columnName()) : null;
+                    scale = inferMaxDecimalScale(vec, DEFAULT_DECIMAL_SCALE);
                 }
                 result.put(col.columnName(), new int[]{precision, scale});
             }
         }
         return result;
+    }
+
+    public static ParquetProperties buildParquetProperties(ParquetWriteConfiguration config) {
+        ParquetWriteConfiguration effectiveConfig = config != null ? config : ParquetWriteConfiguration.defaults();
+        return ParquetProperties.builder()
+                .withWriterVersion(effectiveConfig.getWriterVersion().toParquetWriterVersion())
+                .withDictionaryEncoding(effectiveConfig.isDictionaryEncoding())
+                .withPageSize(effectiveConfig.getPageSize())
+                .withDictionaryPageSize(effectiveConfig.getDictionaryPageSize())
+                .build();
+    }
+
+    public static Map<String, String> buildFooterMetadata(
+            List<Column> headers,
+            Map<String, int[]> decimalPrecisionScale,
+            ParquetWriteConfiguration config) {
+        ParquetWriteConfiguration effectiveConfig = config != null ? config : ParquetWriteConfiguration.defaults();
+        Map<String, String> footerMetadata = new LinkedHashMap<>();
+        if (effectiveConfig.isEmitArrowSchema() && headers != null && !headers.isEmpty()) {
+            footerMetadata.put(
+                    ArrowSchemaMetadataWriter.ARROW_SCHEMA_KEY,
+                    ArrowSchemaMetadataWriter.encodeArrowSchema(
+                            headers,
+                            decimalPrecisionScale != null ? decimalPrecisionScale : Collections.emptyMap(),
+                            effectiveConfig.isStringAsLargeUtf8()
+                    )
+            );
+        }
+        footerMetadata.putAll(effectiveConfig.getExtraMetadata());
+        return footerMetadata;
     }
 
     private static int inferMaxDecimalScale(ColumnVector vec, int fallbackScale) {
@@ -280,9 +299,10 @@ public class ParquetExporter implements IParquetExporter {
         return maxScale >= 0 ? Math.min(maxScale, 18) : fallbackScale;
     }
 
-    private static Configuration buildHadoopConfiguration(ParquetWriteConfiguration config) {
+    public static Configuration buildHadoopConfiguration(ParquetWriteConfiguration config) {
         Configuration hadoopConf = new Configuration();
-        if (config.getCompression() == ParquetWriteConfiguration.Compression.ZSTD
+        if (config != null
+                && config.getCompression() == ParquetWriteConfiguration.Compression.ZSTD
                 && config.getCompressionLevel() != null) {
             hadoopConf.setInt(ZstandardCodec.PARQUET_COMPRESS_ZSTD_LEVEL, config.getCompressionLevel());
         }
@@ -594,7 +614,7 @@ public class ParquetExporter implements IParquetExporter {
                 CompressionCodecName.SNAPPY, Collections.emptyMap(), start, end, fileWriter);
     }
 
-    private static void exportSingleRowGroup(IDataFrame df, List<Column> headers, MessageType schema,
+    public static void exportSingleRowGroup(IDataFrame df, List<Column> headers, MessageType schema,
                                       ParquetProperties props, Configuration hadoopConf,
                                       CompressionCodecName codecName,
                                       Map<String, int[]> decimalPrecisionScale,

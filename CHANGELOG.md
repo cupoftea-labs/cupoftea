@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-02
+
+### Added
+
+- Streaming Parquet `BatchSink` parity with eager `ParquetExporter` ([#335](https://github.com/cupoftea-labs/cupoftea/issues/335)):
+  - Updated `ParquetStreamingWriter` / `ParquetBatchSink` to resolve `ParquetWriteConfiguration` (including `"configuration"` and `"schema"` options) via `ParquetWriteConfiguration.fromWriteOptions(WriteOptions)` and delegate schema building, compression codec/level, `ParquetProperties`, `rowGroupSize`, `ARROW:schema`, and `extraMetadata` emission to the shared `ParquetExporter` helpers.
+  - Added `parquet(File, Object)` and `parquet(String, Object)` overloads to `LazyDataFrameWriter`, and `sinkParquet(File, Object)` and `sinkParquet(String, Object)` overloads to `LazyDataFrame`.
+  - Updated `ParquetLazySource` to decode `DATE`, `TIMESTAMP`, and `DECIMAL` logical types using `ParquetImporter.createColumnVector` and `ParquetImporter.readColumnValue` so streaming Parquet-to-Parquet pipelines preserve logical types end-to-end.
+  - Documented streaming and eager on-disk layout parity in [docs/formats/parquet.md](docs/formats/parquet.md).
+
 ## [0.31.0] - 2026-12-02
 
 ### Added
