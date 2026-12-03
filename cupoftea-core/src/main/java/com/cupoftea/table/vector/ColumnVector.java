@@ -12,9 +12,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
 
+import org.jetbrains.annotations.ApiStatus;
+
 import com.cupoftea.table.Aggregations;
 import com.cupoftea.table.Categorical;
 import com.cupoftea.table.Column;
+import com.cupoftea.table.DataType;
 import com.cupoftea.table.NA;
 
 /**
@@ -90,6 +93,14 @@ public abstract class ColumnVector implements Serializable {
 
     public Class<?> getType() {
         return type;
+    }
+
+    /**
+     * Returns the logical {@link DataType} tag for this vector.
+     */
+    @ApiStatus.Experimental
+    public DataType getDataType() {
+        return DataType.fromJavaType(this.type);
     }
 
     public void setType(Class<?> type) {
