@@ -585,6 +585,7 @@ public class LazyCupOfTea implements LazyDataFrame {
                 effectiveOptions = WriteOptions.builder()
                         .file(writeOptions.getFile())
                         .path(writeOptions.getPath())
+                        .uri(writeOptions.getUri())
                         .options(writeOptions.getOptions())
                         .option("schema", projectedSchema)
                         .build();

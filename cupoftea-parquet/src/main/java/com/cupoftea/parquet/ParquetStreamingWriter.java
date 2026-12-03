@@ -39,7 +39,12 @@ public class ParquetStreamingWriter implements StreamingFormatWriter {
         }
 
         ParquetWriteConfiguration config = ParquetWriteConfiguration.fromWriteOptions(options);
-        return new ParquetBatchSink(ParquetColumnarBatchConsumer.open(file, config));
+        return new ParquetBatchSink(ParquetColumnarBatchConsumer.open(
+                file,
+                config,
+                options.getProgressListener(),
+                options.getProgressIntervalBatches(),
+                options.isKeepPartialOnFailure()));
     }
 
     private static final class ParquetBatchSink implements BatchSink {

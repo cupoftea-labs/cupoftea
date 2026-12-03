@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.0] - 2026-12-03
+
+### Added
+
+- Progress callbacks and deterministic failure semantics for streaming Parquet sinks and concatenation ([#339](https://github.com/cupoftea-labs/cupoftea/issues/339)):
+  - Added `ProgressListener` and `WriteProgress` (`rowsWritten`, `batchesWritten`, `bytesEstimate`, `filesWritten`, `finished`) in `com.cupoftea.spi`, configurable via `WriteOptions` (`"progress"`, `"progressIntervalBatches"`).
+  - Added `StreamingWriteException` (`IOException` subclass) carrying `getRowsCommitted()`, `getBatchesCommitted()`, and `getPartIndex()` diagnostics on mid-stream or multi-file `concat` I/O failures.
+  - Implemented deterministic failure cleanup in `ParquetColumnarBatchConsumer`, `ParquetStreamingWriter`, `ParquetAppender`, and `ParquetFormatConcatenator`: incomplete output files are closed without writing a Parquet footer and deleted by default (unless `option("keepPartialOnFailure", true)` is set), with idempotent `BatchSink.close()`.
+  - Documented the streaming write lifecycle (`open → writeBatch* → finish → close`) and error paths in [docs/formats/parquet.md](docs/formats/parquet.md).
+
 ## [0.35.0] - 2026-12-02
 
 ### Added
