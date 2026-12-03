@@ -47,7 +47,7 @@ public class SqlLazySource implements LazySource {
         this.defaultBatchSize = defaultBatchSize > 0 ? defaultBatchSize : 65_536;
         this.activeResultSet = rs;
         this.rawResultSetMode = true;
-        this.schema = this.config.getSchema();
+        this.schema = null;
     }
 
     public SqlLazySource(Connection connection, String query, SqlImporterConfiguration config, int defaultBatchSize) {
@@ -63,7 +63,7 @@ public class SqlLazySource implements LazySource {
         this.config = config != null ? config : new SqlImporterConfiguration();
         this.defaultBatchSize = defaultBatchSize > 0 ? defaultBatchSize : 65_536;
         this.rawResultSetMode = false;
-        this.schema = this.config.getSchema();
+        this.schema = null;
     }
 
     public SqlLazySource(DataSource dataSource, String query, SqlImporterConfiguration config, int defaultBatchSize) {
@@ -121,9 +121,8 @@ public class SqlLazySource implements LazySource {
             this.activeResultSet = rs;
             this.resultSetHandedOut = false;
 
-            if (this.schema == null) {
-                this.schema = SqlTypeMapping.fromResultSetMetaData(rs.getMetaData());
-            }
+            SqlScanOptions scanOptions = SqlScanOptions.fromImporterConfiguration(config);
+            this.schema = SqlTypeMapping.resolveSchema(rs.getMetaData(), config.getSchema(), scanOptions);
         } catch (SQLException e) {
             closeQuietly(stmt);
             closeQuietly(ownedConn);
@@ -137,7 +136,8 @@ public class SqlLazySource implements LazySource {
             ensureOpenResultSet();
             if (schema == null && activeResultSet != null) {
                 try {
-                    schema = SqlTypeMapping.fromResultSetMetaData(activeResultSet.getMetaData());
+                    SqlScanOptions scanOptions = SqlScanOptions.fromImporterConfiguration(config);
+                    schema = SqlTypeMapping.resolveSchema(activeResultSet.getMetaData(), config.getSchema(), scanOptions);
                 } catch (SQLException e) {
                     throw new ImportException("Failed to read ResultSet metadata: " + e.getMessage(), e);
                 }
@@ -172,7 +172,8 @@ public class SqlLazySource implements LazySource {
         this.activeOwnedConnection = null;
 
         return Collections.singletonList(
-                new SqlPartitionReader(rs, stmt, ownedConn, resolvedSchema, projected, batchSize, config.getMaxRows())
+                new SqlPartitionReader(rs, stmt, ownedConn, resolvedSchema, projected, batchSize,
+                        config.getMaxRows(), SqlScanOptions.fromImporterConfiguration(config))
         );
     }
 

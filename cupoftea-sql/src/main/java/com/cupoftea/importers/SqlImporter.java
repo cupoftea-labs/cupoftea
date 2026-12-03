@@ -1,17 +1,10 @@
 package com.cupoftea.importers;
 
-import java.math.BigDecimal;
 import java.sql.Connection;
-import java.sql.Date;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.Timestamp;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import javax.sql.DataSource;
@@ -19,6 +12,7 @@ import javax.sql.DataSource;
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.ImportException;
 import com.cupoftea.importers.interfaces.ISqlImporter;
+import com.cupoftea.sql.SqlScanOptions;
 import com.cupoftea.sql.SqlTypeMapping;
 import com.cupoftea.sql.configurations.SqlImporterConfiguration;
 import com.cupoftea.table.Column;
@@ -50,9 +44,9 @@ public class SqlImporter implements ISqlImporter {
 
         try {
             ResultSetMetaData metaData = rs.getMetaData();
-            Schema schema = config.getSchema() != null
-                    ? config.getSchema()
-                    : SqlTypeMapping.fromResultSetMetaData(metaData);
+            SqlScanOptions scanOptions = SqlScanOptions.fromImporterConfiguration(config);
+            Schema schema = SqlTypeMapping.resolveSchema(metaData, scanOptions.getSchema(), scanOptions);
+            int[] columnIndices = SqlTypeMapping.resolveColumnIndices(metaData, schema);
 
             int columnCount = schema.size();
             List<ColumnVector> vectors = new ArrayList<>(columnCount);
@@ -62,7 +56,7 @@ public class SqlImporter implements ISqlImporter {
             }
 
             int rowCount = 0;
-            int maxRows = config.getMaxRows();
+            int maxRows = scanOptions.getMaxRows();
 
             while (rs.next()) {
                 if (maxRows > 0 && rowCount >= maxRows) {
@@ -70,8 +64,7 @@ public class SqlImporter implements ISqlImporter {
                 }
                 for (int i = 0; i < columnCount; i++) {
                     Column col = columns.get(i);
-                    int colIndex = i + 1;
-                    Object value = extractValue(rs, colIndex, col.columnType());
+                    Object value = SqlTypeMapping.extractValue(rs, columnIndices[i], col.columnType(), scanOptions);
                     if (value == null) {
                         vectors.get(i).appendNull();
                     } else {
@@ -169,53 +162,5 @@ public class SqlImporter implements ISqlImporter {
         }
         String query = "SELECT * FROM " + tableName.trim();
         importFromQuery(dataSource, query, config);
-    }
-
-    public static Object extractValue(ResultSet rs, int columnIndex, Class<?> targetType) throws SQLException {
-        Object raw = rs.getObject(columnIndex);
-        if (raw == null || rs.wasNull()) {
-            return null;
-        }
-
-        if (targetType == Integer.class || targetType == int.class) {
-            int val = rs.getInt(columnIndex);
-            return rs.wasNull() ? null : val;
-        }
-        if (targetType == Long.class || targetType == long.class) {
-            long val = rs.getLong(columnIndex);
-            return rs.wasNull() ? null : val;
-        }
-        if (targetType == Double.class || targetType == double.class) {
-            double val = rs.getDouble(columnIndex);
-            return rs.wasNull() ? null : val;
-        }
-        if (targetType == Float.class || targetType == float.class) {
-            float val = rs.getFloat(columnIndex);
-            return rs.wasNull() ? null : val;
-        }
-        if (targetType == Boolean.class || targetType == boolean.class) {
-            boolean val = rs.getBoolean(columnIndex);
-            return rs.wasNull() ? null : val;
-        }
-        if (targetType == String.class) {
-            return rs.getString(columnIndex);
-        }
-        if (targetType == BigDecimal.class) {
-            return rs.getBigDecimal(columnIndex);
-        }
-        if (targetType == LocalDate.class) {
-            Date d = rs.getDate(columnIndex);
-            return (d != null && !rs.wasNull()) ? d.toLocalDate() : null;
-        }
-        if (targetType == LocalDateTime.class) {
-            Timestamp ts = rs.getTimestamp(columnIndex);
-            return (ts != null && !rs.wasNull()) ? ts.toLocalDateTime() : null;
-        }
-        if (targetType == Instant.class) {
-            Timestamp ts = rs.getTimestamp(columnIndex);
-            return (ts != null && !rs.wasNull()) ? ts.toInstant() : null;
-        }
-
-        return raw;
     }
 }
