@@ -9,6 +9,7 @@ import org.apache.parquet.column.ParquetProperties;
 import org.apache.parquet.hadoop.ParquetWriter;
 import org.apache.parquet.hadoop.metadata.CompressionCodecName;
 
+import com.cupoftea.spi.WriteOptions;
 import com.cupoftea.table.Schema;
 
 /**
@@ -98,6 +99,54 @@ public final class ParquetWriteConfiguration {
 
     public static ParquetWriteConfiguration defaults() {
         return new Builder().build();
+    }
+
+    /**
+     * Resolves a {@link ParquetWriteConfiguration} from {@link WriteOptions}, honoring both
+     * {@code "configuration"} and {@code "schema"} option keys.
+     */
+    public static ParquetWriteConfiguration fromWriteOptions(WriteOptions options) {
+        if (options == null) {
+            return defaults();
+        }
+        ParquetWriteConfiguration config = null;
+        Object rawConfig = options.getOption("configuration");
+        if (rawConfig instanceof ParquetWriteConfiguration pwc) {
+            config = pwc;
+        }
+        Object rawSchema = options.getOption("schema");
+        if (rawSchema instanceof Schema schema) {
+            if (config == null) {
+                config = builder().schema(schema).build();
+            } else if (config.getSchema() == null) {
+                config = config.toBuilder().schema(schema).build();
+            }
+        }
+        return config != null ? config : defaults();
+    }
+
+    /**
+     * Returns a {@link Builder} pre-populated with all settings from this configuration.
+     */
+    public Builder toBuilder() {
+        Builder b = new Builder()
+                .compression(compression)
+                .compressionLevel(compressionLevel)
+                .writerVersion(writerVersion)
+                .dictionaryEncoding(dictionaryEncoding)
+                .pageSize(pageSize)
+                .dictionaryPageSize(dictionaryPageSize)
+                .rowGroupSize(rowGroupSize)
+                .emitArrowSchema(emitArrowSchema)
+                .stringAsLargeUtf8(stringAsLargeUtf8)
+                .extraMetadata(extraMetadata)
+                .createdBy(createdBy)
+                .schema(schema)
+                .decimalPrecision(decimalPrecision);
+        if (decimalScale >= 0) {
+            b.decimalScale(decimalScale);
+        }
+        return b;
     }
 
     public Compression getCompression() {
