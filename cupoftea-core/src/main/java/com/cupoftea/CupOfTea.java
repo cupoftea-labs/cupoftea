@@ -1,6 +1,7 @@
 package com.cupoftea;
 
 import java.io.File;
+import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -11,12 +12,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
+import java.util.function.BiConsumer;
 import java.util.function.DoubleUnaryOperator;
 import java.util.function.Function;
 import java.util.function.IntUnaryOperator;
 import java.util.function.LongUnaryOperator;
 import java.util.stream.Collectors;
 
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,6 +32,7 @@ import com.cupoftea.io.DataFrameWriter;
 import com.cupoftea.io.ParquetOperations;
 import com.cupoftea.lazy.LazyCupOfTea;
 import com.cupoftea.plot.Plot;
+import com.cupoftea.spi.ColumnarBatchConsumer;
 import com.cupoftea.table.Aggregate;
 import com.cupoftea.table.Aggregation;
 import com.cupoftea.table.Column;
@@ -415,6 +419,42 @@ public class CupOfTea {
         return this.dataFrame.getColumnVector(index);
     }
 
+    /**
+     * Iterates over each column in schema order, passing its {@link Column} metadata
+     * (including {@link Column#dataType()}) and underlying unboxed {@link ColumnVector}.
+     *
+     * <p>Prefer this or {@link #consumeColumnar(ColumnarBatchConsumer)} over {@link #getRow(int)}
+     * for batch exports and wide frames.</p>
+     *
+     * @param consumer callback receiving each column's metadata and vector
+     */
+    @ApiStatus.Experimental
+    public void forEachColumn(BiConsumer<Column, ColumnVector> consumer) {
+        Objects.requireNonNull(consumer, "Column consumer cannot be null");
+        List<Column> headers = this.dataFrame.getHeaders();
+        List<ColumnVector> vectors = this.dataFrame.getColumnVectors();
+        int count = Math.min(headers.size(), vectors.size());
+        for (int i = 0; i < count; i++) {
+            consumer.accept(headers.get(i), vectors.get(i));
+        }
+    }
+
+    /**
+     * Feeds this DataFrame's schema, unboxed {@link ColumnVector}s, and row count directly
+     * into a {@link ColumnarBatchConsumer} without materializing per-row {@link Row} objects.
+     *
+     * <p>Prefer a columnar sink over {@link #getRow(int)}; {@code getRow} is for random access
+     * and small datasets.</p>
+     *
+     * @param consumer the columnar batch consumer
+     * @throws IOException if the consumer fails while processing the batch
+     */
+    @ApiStatus.Experimental
+    public void consumeColumnar(ColumnarBatchConsumer consumer) throws IOException {
+        Objects.requireNonNull(consumer, "ColumnarBatchConsumer cannot be null");
+        consumer.accept(getSchema(), getColumnVectors(), size());
+    }
+
     public Column getColumnHeader(String columnName) {
         return this.dataFrame.getColumnHeader(columnName);
     }
@@ -427,6 +467,13 @@ public class CupOfTea {
         return this.dataFrame.size();
     }
 
+    /**
+     * Returns a single materialized {@link Row} at {@code index}.
+     *
+     * <p>Intended for random access and small datasets. For batch exports or wide frames,
+     * prefer {@link #getColumnVector(String)}, {@link #forEachColumn(BiConsumer)}, or
+     * {@link #consumeColumnar(ColumnarBatchConsumer)}.</p>
+     */
     public Row getRow(int index) {
         return this.dataFrame.getRow(index);
     }
