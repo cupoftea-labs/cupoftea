@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] - 2026-12-02
+
+### Added
+
+- Schema-aware Parquet writing, compression configuration, and Arrow schema footer metadata ([#334](https://github.com/cupoftea-labs/cupoftea/issues/334)):
+  - Added `ParquetWriteConfiguration` supporting `Compression` (`SNAPPY`, `ZSTD`, `GZIP`, `UNCOMPRESSED`, `LZ4`, `LZ4_RAW`), `compressionLevel`, `WriterVersion` (`PARQUET_1_0`, `PARQUET_2_0`), `dictionaryEncoding`, `pageSize`, `dictionaryPageSize`, `rowGroupSize`, `emitArrowSchema`, `stringAsLargeUtf8`, `extraMetadata`, `schema`, and `decimalPrecision`/`decimalScale`.
+  - Updated `ParquetExporter`, `ParquetFormatWriter`, and `DataFrameWriter.parquet(...)` to write native Parquet logical types for `DATE` (`LocalDate`), `TIMESTAMP` (`LocalDateTime` as `timestamp[us]`, `Instant` as `timestamp[us, tz=UTC]`), `DECIMAL` (`BigDecimal` as `FIXED_LEN_BYTE_ARRAY(16)`), `Short` (`INT_16`), and `Byte` (`INT_8`).
+  - Added `ArrowSchemaMetadataWriter` to emit Base64-encoded Arrow IPC `ARROW:schema` footer metadata without adding `arrow-vector` runtime dependencies to `cupoftea-parquet`.
+  - Updated `ParquetImporter` to decode `DATE`, `TIMESTAMP`, and `DECIMAL` logical types back into `LocalDate`, `LocalDateTime`, `Instant`, and `BigDecimal`.
+  - Enhanced `SqlTypeMapping` to promote unsigned JDBC `INTEGER` columns to `Long` and `TIMESTAMP_WITH_TIMEZONE` to `Instant`, with documented MySQL dialect caveats.
+  - Updated [docs/formats/parquet.md](docs/formats/parquet.md) with Parquet write configuration, type mapping, Arrow metadata, and JDBC dialect notes.
 ## [0.30.0] - 2026-12-01
 
 ### Added
