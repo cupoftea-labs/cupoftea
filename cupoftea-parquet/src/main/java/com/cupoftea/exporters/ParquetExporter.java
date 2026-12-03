@@ -442,8 +442,13 @@ public class ParquetExporter implements IParquetExporter {
             final int end = Math.min(rowCount, (i + 1) * chunkSize);
             if (start >= end) continue;
 
-            tasks.add(() -> encodeRowGroup(headers, vectors, schema, props, hadoopConf, codecName,
-                    decimalPrecisionScale, start, end));
+            tasks.add(new Callable<EncodedRowGroup>() {
+                @Override
+                public EncodedRowGroup call() throws IOException {
+                    return encodeRowGroup(headers, vectors, schema, props, hadoopConf, codecName,
+                            decimalPrecisionScale, start, end);
+                }
+            });
         }
 
         try {
