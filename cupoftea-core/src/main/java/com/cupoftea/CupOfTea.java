@@ -26,6 +26,7 @@ import com.cupoftea.exceptions.SchemaMismatchException;
 import com.cupoftea.io.DataFrameReader;
 import com.cupoftea.io.DataFrameScanner;
 import com.cupoftea.io.DataFrameWriter;
+import com.cupoftea.io.ParquetOperations;
 import com.cupoftea.lazy.LazyCupOfTea;
 import com.cupoftea.plot.Plot;
 import com.cupoftea.table.Aggregate;
@@ -250,6 +251,15 @@ public class CupOfTea {
      */
     public static DataFrameScanner scan() {
         return new DataFrameScanner();
+    }
+
+    /**
+     * Entry point for Parquet-level operations such as concatenating multiple Parquet part files
+     * without full in-memory materialization.
+     * Example: {@code CupOfTea.parquet().concat(partPaths).write(outFile);}
+     */
+    public static ParquetOperations parquet() {
+        return new ParquetOperations();
     }
 
     public static LazyCupOfTea scanCsv(String path) {
