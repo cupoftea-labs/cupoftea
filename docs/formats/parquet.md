@@ -122,3 +122,43 @@ df.write().parquet("claims.parquet", conf);
 **Dialect caveats:**
 - **MySQL `TINYINT(1)`**: Connector/J reports `TINYINT(1)` as `Types.BIT` (`BOOLEAN`) by default (`tinyInt1isBit=true`). Pass `tinyInt1isBit=false` in the JDBC URL if numeric values are desired.
 - **MySQL zero-dates (`0000-00-00`)**: Configure `zeroDateTimeBehavior=CONVERT_TO_NULL` in the JDBC URL so invalid zero-dates map to `null` instead of throwing `SQLException`.
+
+---
+
+## 🧩 Columnar Export Hooks (`ColumnarBatchConsumer`)
+
+> **Prefer columnar sink; row `getRow` is for random access / small data.**
+
+When integrating with custom Parquet writers, external sinks, or batch pipelines, avoid iterating `df.getRow(i)` and materializing per-row `SimpleGroup` / `Row` objects. Instead, consume unboxed `ColumnVector`s directly via `ColumnarBatchConsumer` (`@ApiStatus.Experimental`):
+
+```java
+ParquetWriteConfiguration conf = ParquetWriteConfiguration.builder()
+        .compression(ParquetWriteConfiguration.Compression.ZSTD)
+        .writerVersion(ParquetWriteConfiguration.WriterVersion.PARQUET_2_0)
+        .emitArrowSchema(true)
+        .build();
+
+try (ParquetColumnarBatchConsumer sink = ParquetColumnarBatchConsumer.open(new File("out.parquet"), conf)) {
+    // From an existing CupOfTea batch:
+    df.consumeColumnar(sink);
+
+    // Or directly from Schema + List<ColumnVector> without row materialization:
+    sink.accept(schema, vectors, rowCount);
+    sink.finish();
+}
+```
+
+Custom sinks managing their own `ParquetFileWriter` (e.g., custom `OutputFile` implementations) can also reuse the built-in vector-to-page-store encoder directly:
+
+```java
+ParquetExporter.writeRowGroup(schema, vectors, rowCount, parquetSchema, conf, fileWriter);
+```
+
+### Benchmark Note: Vector Path vs. Row-wise `SimpleGroup`
+
+Measured on a wide synthetic frame (**99 columns** — 33 `DATE`, 33 `STRING`, 33 `DOUBLE` — × **20,000 rows** = 1.98M cells) in `ParquetColumnarExportTest`:
+
+| Export Path | Elapsed Time | Speedup |
+|---|---|---|
+| Row-wise `df.getRow(i)` → `SimpleGroup` (`ExampleParquetWriter`) | ~4,592 ms | 1.0× |
+| Columnar vector path (`ParquetColumnarBatchConsumer`) | ~198 ms | **~23.2×** |

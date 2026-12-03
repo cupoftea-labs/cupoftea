@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.0] - 2026-12-02
+
+### Added
+
+- Columnar export hooks (`ColumnVector` → Parquet/Arrow) to avoid row-wise `SimpleGroup` sinks ([#338](https://github.com/cupoftea-labs/cupoftea/issues/338)):
+  - Added `@ApiStatus.Experimental` `ColumnarBatchConsumer` SPI (`com.cupoftea.spi.ColumnarBatchConsumer`) with `asBatchSink()` / `toBatchSink(...)` adapters for `BatchSink` streaming pipelines.
+  - Added `@ApiStatus.Experimental` `ColumnVector.getDataType()`, `Column.dataType()`, `CupOfTea.forEachColumn(...)`, and `CupOfTea.consumeColumnar(...)` for non-boxed column vector access with logical `DataType` tags.
+  - Added `ParquetColumnarBatchConsumer` (`com.cupoftea.parquet`) and `ParquetExporter.writeRowGroup(...)` / `buildParquetSchemaFromVectors(...)` so `ParquetExporter`, `ParquetStreamingWriter`, and custom `ParquetFileWriter` sinks share the same `ColumnVector` → `ColumnChunkPageWriteStore` fast path while honoring `ParquetWriteConfiguration`.
+  - Documented columnar sink usage and wide-frame benchmark results (~23.2× speedup over row-wise `SimpleGroup`) in [docs/formats/parquet.md](docs/formats/parquet.md) and [docs/core/columnar-engine.md](docs/core/columnar-engine.md).
+
 ## [0.34.0] - 2026-12-02
 
 ### Added
