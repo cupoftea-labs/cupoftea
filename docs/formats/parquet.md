@@ -1,6 +1,6 @@
 # Parquet Module (`cupoftea-parquet`)
 
-The `cupoftea-parquet` module integrates [Apache Parquet](https://parquet.apache.org/) columnar storage. This is ideal for large analytical datasets, data lake pipelines, and interoperability with tools like Apache Spark, DuckDB, or AWS Athena.
+The `cupoftea-parquet` module integrates [Apache Parquet](https://parquet.apache.org/) columnar storage. This is ideal for large analytical datasets, data lake pipelines, and interoperability with tools like Apache Spark, DuckDB, PyArrow, Arrow2, or AWS Athena.
 
 ---
 
@@ -10,7 +10,7 @@ The `cupoftea-parquet` module integrates [Apache Parquet](https://parquet.apache
 <dependency>
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-parquet</artifactId>
-    <version>0.17.0</version>
+    <version>0.31.0</version>
 </dependency>
 ```
 
@@ -23,59 +23,83 @@ CupOfTea df = CupOfTea.read().parquet("lake/events.parquet");
 df.head(10).print();
 ```
 
+`ParquetImporter` decodes Parquet logical types back into native CupOfTea column types:
+- `DATE` → `LocalDate`
+- `TIMESTAMP` (`isAdjustedToUTC = false`) → `LocalDateTime`
+- `TIMESTAMP` (`isAdjustedToUTC = true`) → `Instant`
+- `DECIMAL` → `BigDecimal`
+
 ---
 
 ## ✍️ Writing Parquet Files
+
+### Default Write (Backward-Compatible)
 
 ```java
 df.write().parquet("lake/processed_events.parquet");
 ```
 
----
+Default settings preserve backward compatibility:
+- **Compression**: `SNAPPY`
+- **Writer version**: `PARQUET_1_0`
+- **Dictionary encoding**: `true`
+- **Arrow schema footer (`ARROW:schema`)**: `false` (not emitted)
+- **String Arrow type**: `utf8` (`stringAsLargeUtf8 = false`)
 
-## 🌊 Streaming Sink (Out-of-Core)
+### Parquet Write Configuration
 
-When processing datasets larger than heap (e.g., from `cupoftea-sql` or large Parquet/CSV files), use `CupOfTea.scan()` and stream directly to Parquet without calling `.collect()`:
-
-```java
-CupOfTea.scan()
-    .batchSize(65_536)
-    .sql(connection, "SELECT id, protocol_id, amount FROM monthly_view",
-         SqlImporterConfiguration.builder().fetchSize(Integer.MIN_VALUE)) // MySQL row-by-row streaming
-    .select("id", "protocol_id", "amount")
-    .write()
-    .parquet("lake/raw_detail.parquet"); // or .sinkParquet("lake/raw_detail.parquet")
-```
-
-Each batch is encoded and flushed as a Parquet row group immediately, keeping heap usage bounded to a single batch.
-
----
-
-## 🔁 Two-Phase Pattern: Aggregate Then Join Back to Detail
-
-To enrich every detail row with group totals (window-style `SUM(...) OVER (PARTITION BY protocol_id)`) without holding the full detail table in memory:
+Use `ParquetWriteConfiguration` to configure compression (including `ZSTD` and compression level), Parquet 2.x writer version, page/row-group sizing, extra footer metadata, and embedded `ARROW:schema` metadata:
 
 ```java
-// 1. Stream JDBC query -> raw detail Parquet (single SQL pass)
-CupOfTea.scan()
-    .batchSize(65_536)
-    .sql(connection, "SELECT * FROM monthly_view",
-         SqlImporterConfiguration.builder().fetchSize(Integer.MIN_VALUE))
-    .write()
-    .parquet("tmp/raw_detail.parquet");
+ParquetWriteConfiguration conf = ParquetWriteConfiguration.builder()
+        .compression(ParquetWriteConfiguration.Compression.ZSTD)
+        .compressionLevel(3)
+        .writerVersion(ParquetWriteConfiguration.WriterVersion.PARQUET_2_0)
+        .dictionaryEncoding(true)
+        .pageSize(64 * 1024)
+        .rowGroupSize(128L * 1024 * 1024)
+        .emitArrowSchema(true)
+        .stringAsLargeUtf8(true)
+        .extraMetadata("pipeline.contract", "rcm-v1")
+        .build();
 
-// 2. Fused streaming groupBy over the spilled Parquet file -> compact totals frame
-CupOfTea totals = CupOfTea.scan()
-    .parquet("tmp/raw_detail.parquet")
-    .groupBy("protocol_id")
-    .agg(Aggregation.SUM.of("amount"))
-    .collect();
-
-// 3. Stream detail Parquet + broadcast leftJoin totals -> sink enriched Parquet
-CupOfTea.scan()
-    .batchSize(65_536)
-    .parquet("tmp/raw_detail.parquet")
-    .leftJoin(totals, "protocol_id")
-    .write()
-    .parquet("lake/enriched_detail.parquet");
+df.write().option("configuration", conf).parquet("lake/processed_events.parquet");
+// or:
+df.write().parquet("lake/processed_events.parquet", conf);
 ```
+
+---
+
+## 🗺️ Type Mapping & Arrow Metadata
+
+| CupOfTea `DataType` | Java Class | Parquet Physical & Logical Type | Arrow Type (when `emitArrowSchema(true)`) |
+|---|---|---|---|
+| `STRING` / `CATEGORICAL` | `String` / `Categorical` | `BINARY` (`STRING` / `UTF8`) | `utf8` (or `large_utf8` if `stringAsLargeUtf8(true)`) |
+| `BOOLEAN` | `Boolean` / `boolean` | `BOOLEAN` | `bool` |
+| `INT` | `Integer` / `int` | `INT32` | `int32` |
+| `LONG` | `Long` / `long` | `INT64` | `int64` |
+| `FLOAT` | `Float` / `float` | `FLOAT` | `float32` |
+| `DOUBLE` | `Double` / `double` | `DOUBLE` | `float64` |
+| `DATE` | `LocalDate` | `INT32` (`DATE`, days since epoch) | `date32` |
+| `DATETIME` | `LocalDateTime` | `INT64` (`TIMESTAMP(MICROS, isAdjustedToUTC=false)`) | `timestamp[us]` (no TZ) |
+| `INSTANT` | `Instant` | `INT64` (`TIMESTAMP(MICROS, isAdjustedToUTC=true)`) | `timestamp[us, tz=UTC]` |
+| `DECIMAL` | `BigDecimal` | `FIXED_LEN_BYTE_ARRAY(16)` (`DECIMAL(precision, scale)`) | `decimal128(precision, scale)` |
+
+> **Decimal precision & scale**: By default, `precision` is `38` and `scale` is inferred as the maximum scale across non-null values in the column (falling back to `10` if all values are null), or can be fixed via `.decimalPrecision(...)` and `.decimalScale(...)`.
+
+---
+
+## 🗄️ JDBC → Typed Parquet Notes
+
+When extracting from JDBC with `cupoftea-sql`:
+
+```java
+CupOfTea df = CupOfTea.read().sql(connection, "SELECT * FROM claims");
+df.write().parquet("claims.parquet", conf);
+```
+
+`SqlTypeMapping` maps JDBC `DATE`, `TIMESTAMP`, `TIMESTAMP_WITH_TIMEZONE`, `BIGINT`, `BIT`/`BOOLEAN`, `DECIMAL`, and unsigned `INTEGER` (promoted to `LONG`) into typed CupOfTea columns automatically.
+
+**Dialect caveats:**
+- **MySQL `TINYINT(1)`**: Connector/J reports `TINYINT(1)` as `Types.BIT` (`BOOLEAN`) by default (`tinyInt1isBit=true`). Pass `tinyInt1isBit=false` in the JDBC URL if numeric values are desired.
+- **MySQL zero-dates (`0000-00-00`)**: Configure `zeroDateTimeBehavior=CONVERT_TO_NULL` in the JDBC URL so invalid zero-dates map to `null` instead of throwing `SQLException`.
