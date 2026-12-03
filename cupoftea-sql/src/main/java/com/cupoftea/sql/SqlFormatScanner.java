@@ -56,9 +56,17 @@ public class SqlFormatScanner implements FormatScanner {
 
     private static SqlImporterConfiguration resolveConfig(ScanOptions options) {
         Object cfgObj = options.getOption("configuration");
-        SqlImporterConfiguration config = (cfgObj instanceof SqlImporterConfiguration cfg)
-                ? cfg
-                : new SqlImporterConfiguration();
+        Object sqlObj = options.getOption("sql");
+        SqlImporterConfiguration config;
+        if (cfgObj instanceof SqlImporterConfiguration cfg) {
+            config = cfg;
+        } else if (cfgObj instanceof SqlScanOptions opts) {
+            config = opts.toImporterConfiguration();
+        } else if (sqlObj instanceof SqlScanOptions opts) {
+            config = opts.toImporterConfiguration();
+        } else {
+            config = new SqlImporterConfiguration();
+        }
 
         if (config.getSchema() == null && options.getSchema() != null) {
             config.schema(options.getSchema());

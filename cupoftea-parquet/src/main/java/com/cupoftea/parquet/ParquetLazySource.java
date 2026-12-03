@@ -448,6 +448,39 @@ public class ParquetLazySource implements LazySource {
             int maxDl = cd.getMaxDefinitionLevel();
             int outSize = (matchMask != null) ? matchCount : totalRows;
 
+            Class<?> logicalClass = ParquetImporter.resolveColumnClass(cd);
+            if (logicalClass == java.time.LocalDate.class
+                    || logicalClass == java.time.LocalDateTime.class
+                    || logicalClass == java.time.Instant.class
+                    || logicalClass == java.math.BigDecimal.class) {
+                ColumnVector vec = ParquetImporter.createColumnVector(colName, cd, outSize);
+                if (matchMask == null) {
+                    for (int r = 0; r < totalRows; r++) {
+                        if (cr.getCurrentDefinitionLevel() < maxDl) {
+                            vec.appendNull();
+                        } else {
+                            ParquetImporter.readColumnValue(cd, cr, vec);
+                        }
+                        cr.consume();
+                    }
+                } else {
+                    for (int r = 0; r < totalRows; r++) {
+                        if (matchMask.get(r)) {
+                            if (cr.getCurrentDefinitionLevel() < maxDl) {
+                                vec.appendNull();
+                            } else {
+                                ParquetImporter.readColumnValue(cd, cr, vec);
+                            }
+                            cr.consume();
+                        } else {
+                            cr.skip();
+                            cr.consume();
+                        }
+                    }
+                }
+                return vec;
+            }
+
             switch (cd.getType()) {
                 case INT32 -> {
                     int[] data = new int[outSize];

@@ -130,6 +130,14 @@ public class DataFrameWriter {
         write("parquet", buildOptions().file(file).build());
     }
 
+    public void parquet(File file, Object configuration) {
+        write("parquet", buildOptions().file(file).option("configuration", configuration).build());
+    }
+
+    public void parquet(String path, Object configuration) {
+        parquet(new File(path), configuration);
+    }
+
     // --- ARROW / FEATHER ---
 
     public void arrow(String path) {

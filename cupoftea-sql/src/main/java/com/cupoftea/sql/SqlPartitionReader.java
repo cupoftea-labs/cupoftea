@@ -30,6 +30,7 @@ public class SqlPartitionReader implements PartitionReader {
     private final int[] jdbcColumnIndices;
     private final int batchSize;
     private final int maxRows;
+    private final SqlScanOptions scanOptions;
 
     private int totalRowsRead = 0;
     private boolean exhausted = false;
@@ -38,6 +39,13 @@ public class SqlPartitionReader implements PartitionReader {
     public SqlPartitionReader(ResultSet rs, Statement stmt, Connection ownedConnection,
                               Schema sourceSchema, List<String> projectedColumns,
                               int batchSize, int maxRows) {
+        this(rs, stmt, ownedConnection, sourceSchema, projectedColumns, batchSize, maxRows, SqlScanOptions.defaults());
+    }
+
+    public SqlPartitionReader(ResultSet rs, Statement stmt, Connection ownedConnection,
+                              Schema sourceSchema, List<String> projectedColumns,
+                              int batchSize, int maxRows, SqlScanOptions scanOptions) {
+        this.scanOptions = scanOptions != null ? scanOptions : SqlScanOptions.defaults();
         if (rs == null) {
             throw new IllegalArgumentException("ResultSet cannot be null");
         }
@@ -112,7 +120,8 @@ public class SqlPartitionReader implements PartitionReader {
 
                 for (int i = 0; i < colCount; i++) {
                     Column col = outputColumns.get(i);
-                    Object value = SqlImporter.extractValue(rs, jdbcColumnIndices[i], col.columnType());
+                    Object value = SqlTypeMapping.extractValue(
+                            rs, jdbcColumnIndices[i], col.columnType(), scanOptions);
                     if (value == null) {
                         vectors.get(i).appendNull();
                     } else {

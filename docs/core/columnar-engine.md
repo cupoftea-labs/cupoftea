@@ -110,7 +110,7 @@ classDiagram
 The engine exposes typed vector methods directly to eliminate auto-unboxing in hot paths:
 
 ```java
-IntColumnVector intVector = (IntColumnVector) column.getVector();
+ColumnVector intVector = df.getColumnVector("id");
 for (int i = 0; i < intVector.size(); i++) {
     if (!intVector.isNull(i)) {
         int val = intVector.getInt(i); // zero unboxing overhead
@@ -118,3 +118,18 @@ for (int i = 0; i < intVector.size(); i++) {
     }
 }
 ```
+
+To inspect columns with their logical `DataType` tags or stream batches into custom sinks without row materialization (`@ApiStatus.Experimental`):
+
+```java
+df.forEachColumn((col, vec) -> {
+    DataType tag = vec.getDataType(); // INT, DOUBLE, STRING, DATE, ...
+    // read unboxed values from vec
+});
+
+df.consumeColumnar((schema, columns, rowCount) -> {
+    // process List<ColumnVector> directly
+});
+```
+
+> **Prefer columnar sink; row `getRow` is for random access / small data.**
