@@ -2,6 +2,7 @@ package com.cupoftea.parquet;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -262,6 +263,33 @@ public final class ParquetAppender implements AutoCloseable {
                     fileWriter.close();
                 } catch (IOException ignored) {
                 }
+                fileWriter = null;
+            }
+        }
+    }
+
+    /**
+     * Aborts the append operation without writing a Parquet footer, closing the underlying writer
+     * and deleting the incomplete output file unless {@code keepPartialOnFailure} is {@code true}.
+     * Idempotent with {@link #close()}.
+     */
+    public void abort(boolean keepPartialOnFailure) {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        if (fileWriter != null) {
+            try {
+                fileWriter.close();
+            } catch (IOException ignored) {
+            } finally {
+                fileWriter = null;
+            }
+        }
+        if (!keepPartialOnFailure) {
+            try {
+                Files.deleteIfExists(outputFile.toPath());
+            } catch (IOException ignored) {
             }
         }
     }

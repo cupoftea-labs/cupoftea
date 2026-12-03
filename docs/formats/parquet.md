@@ -87,6 +87,36 @@ CupOfTea.scan()
         .sinkParquet("lake/enriched.parquet", conf);
 ```
 
+### Streaming write lifecycle
+
+Streaming Parquet sinks follow a deterministic lifecycle:
+
+1. **`open`**: `StreamingFormatWriter.open(WriteOptions)` initializes `ParquetColumnarBatchConsumer` (or `ParquetAppender` for multi-file `concat`). The target file is created lazily on the first non-empty batch (or on `finish()` when an explicit `Schema` is configured).
+2. **`writeBatch*`**: Each non-empty `CupOfTea` batch is written as a Parquet row group. Subsequent batches must match the schema established by the first batch or configured `Schema`. If a `ProgressListener` is configured via `option("progress", listener)`, it is invoked after each batch (or every `progressIntervalBatches` batches) with `WriteProgress(rowsWritten, batchesWritten, bytesEstimate, filesWritten, finished=false)`.
+3. **`finish`**: Writes the Parquet footer (including `ARROW:schema` and extra metadata), closes the underlying `ParquetFileWriter`, and emits a final `WriteProgress(..., finished=true)` notification.
+4. **`close`**: Idempotent resource cleanup.
+
+**Error paths & cleanup policy:**
+- If `writeBatch`, `finish`, or `concat` fails (I/O error, codec failure, schema mismatch, or listener abort), resources are closed immediately **without** writing a Parquet footer, and the incomplete output file is **deleted by default** so no truncated or unreadable Parquet file is left on disk.
+- Pass `.option("keepPartialOnFailure", true)` (or `WriteOptions.builder().keepPartialOnFailure(true)`) to retain the partial file for debugging; the file will still not be closed as a valid Parquet file.
+- Calling `BatchSink.close()` after a failure is a safe, idempotent no-op.
+- I/O failures surface as `StreamingWriteException` (an `IOException` subclass; wrapped in `ExportException` by `sinkTo` / `concat`) carrying `getRowsCommitted()`, `getBatchesCommitted()`, and `getPartIndex()` (for `concat`) so callers can decide between retry and poison-pill handling.
+
+```java
+WriteOptions options = WriteOptions.builder()
+        .file(outFile)
+        .option("configuration", conf)
+        .option("progress", (ProgressListener) p ->
+                metrics.gauge("parquet.rows", p.rowsWritten()))
+        .option("progressIntervalBatches", 10) // optional, defaults to 1
+        .build();
+
+CupOfTea.scan()
+        .batchSize(10_000)
+        .parquet(inFile)
+        .sinkTo(new ParquetStreamingWriter(), options);
+```
+
 ---
 
 ## 🗺️ Type Mapping & Arrow Metadata
