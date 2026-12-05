@@ -5,6 +5,126 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.0] - 2026-12-03
+
+### Added
+
+- Progress callbacks and deterministic failure semantics for streaming Parquet sinks and concatenation ([#339](https://github.com/cupoftea-labs/cupoftea/issues/339)):
+  - Added `ProgressListener` and `WriteProgress` (`rowsWritten`, `batchesWritten`, `bytesEstimate`, `filesWritten`, `finished`) in `com.cupoftea.spi`, configurable via `WriteOptions` (`"progress"`, `"progressIntervalBatches"`).
+  - Added `StreamingWriteException` (`IOException` subclass) carrying `getRowsCommitted()`, `getBatchesCommitted()`, and `getPartIndex()` diagnostics on mid-stream or multi-file `concat` I/O failures.
+  - Implemented deterministic failure cleanup in `ParquetColumnarBatchConsumer`, `ParquetStreamingWriter`, `ParquetAppender`, and `ParquetFormatConcatenator`: incomplete output files are closed without writing a Parquet footer and deleted by default (unless `option("keepPartialOnFailure", true)` is set), with idempotent `BatchSink.close()`.
+  - Documented the streaming write lifecycle (`open → writeBatch* → finish → close`) and error paths in [docs/formats/parquet.md](docs/formats/parquet.md).
+
+## [0.35.0] - 2026-12-02
+
+### Added
+
+- Columnar export hooks (`ColumnVector` → Parquet/Arrow) to avoid row-wise `SimpleGroup` sinks ([#338](https://github.com/cupoftea-labs/cupoftea/issues/338)):
+  - Added `@ApiStatus.Experimental` `ColumnarBatchConsumer` SPI (`com.cupoftea.spi.ColumnarBatchConsumer`) with `asBatchSink()` / `toBatchSink(...)` adapters for `BatchSink` streaming pipelines.
+  - Added `@ApiStatus.Experimental` `ColumnVector.getDataType()`, `Column.dataType()`, `CupOfTea.forEachColumn(...)`, and `CupOfTea.consumeColumnar(...)` for non-boxed column vector access with logical `DataType` tags.
+  - Added `ParquetColumnarBatchConsumer` (`com.cupoftea.parquet`) and `ParquetExporter.writeRowGroup(...)` / `buildParquetSchemaFromVectors(...)` so `ParquetExporter`, `ParquetStreamingWriter`, and custom `ParquetFileWriter` sinks share the same `ColumnVector` → `ColumnChunkPageWriteStore` fast path while honoring `ParquetWriteConfiguration`.
+  - Documented columnar sink usage and wide-frame benchmark results (~23.2× speedup over row-wise `SimpleGroup`) in [docs/formats/parquet.md](docs/formats/parquet.md) and [docs/core/columnar-engine.md](docs/core/columnar-engine.md).
+
+## [0.34.0] - 2026-12-02
+
+### Added
+
+- Streaming Parquet concatenation and appender API without full in-memory rewrite ([#337](https://github.com/cupoftea-labs/cupoftea/issues/337)):
+  - Added `CupOfTea.parquet().concat(...)` fluent API (`ParquetOperations` / `ParquetConcatBuilder`) backed by the new `FormatConcatenator` SPI and `FormatRegistry`.
+  - Added `ParquetAppender` (`open`, `appendParquetFile`, `appendBatch`, `close`) in `cupoftea-parquet`, transferring compressed column chunks directly via `ParquetFileWriter.appendRowGroups` with `O(column-chunk buffer + footer metadata)` bounded heap usage.
+  - Added strict fail-fast schema validation (`SchemaMismatchException` naming both file and field on column name, order, physical/logical type, fixed length, or repetition/nullability mismatch) and clean skipping of 0-row valid-schema parts.
+
+## [0.33.0] - 2026-12-02
+
+### Added
+
+- Dialect-aware JDBC `ResultSetMetaData` → CupOfTea `Schema` mapping before spill ([#336](https://github.com/cupoftea-labs/cupoftea/issues/336)):
+  - Added `SqlDialect` (`GENERIC`, `MYSQL`, `H2`, `POSTGRES`) and `SqlScanOptions` (`dialect`, `mapTinyInt1ToBoolean`, `mapUnsignedToWiderType`, `zeroDateBehavior`, `inferNullability`, `schema`).
+  - Updated `SqlTypeMapping` with dialect-aware mapping (`DATE -> LocalDate`, `TIMESTAMP -> LocalDateTime`, `TIMESTAMP_WITH_TIMEZONE -> Instant`, `TINYINT(1) -> Boolean` for MySQL, `INT UNSIGNED -> Long`, `BIGINT UNSIGNED -> BigDecimal`, Postgres `uuid`/`jsonb -> String`), explicit `Schema` override validation (`resolveSchema`), and zero-date handling (`extractValue`).
+  - Wired `SqlScanOptions` through `SqlFormatScanner`, `SqlLazySource`, `SqlPartitionReader`, `SqlFormatReader`, and `SqlImporter` so `lazy.getSchema()` is stable before the first batch or on empty `ResultSet`s.
+  - Documented the JDBC type mapping matrix and dialect edge cases in [docs/formats/sql.md](docs/formats/sql.md).
+
+## [0.32.0] - 2026-12-02
+
+### Added
+
+- Streaming Parquet `BatchSink` parity with eager `ParquetExporter` ([#335](https://github.com/cupoftea-labs/cupoftea/issues/335)):
+  - Updated `ParquetStreamingWriter` / `ParquetBatchSink` to resolve `ParquetWriteConfiguration` (including `"configuration"` and `"schema"` options) via `ParquetWriteConfiguration.fromWriteOptions(WriteOptions)` and delegate schema building, compression codec/level, `ParquetProperties`, `rowGroupSize`, `ARROW:schema`, and `extraMetadata` emission to the shared `ParquetExporter` helpers.
+  - Added `parquet(File, Object)` and `parquet(String, Object)` overloads to `LazyDataFrameWriter`, and `sinkParquet(File, Object)` and `sinkParquet(String, Object)` overloads to `LazyDataFrame`.
+  - Updated `ParquetLazySource` to decode `DATE`, `TIMESTAMP`, and `DECIMAL` logical types using `ParquetImporter.createColumnVector` and `ParquetImporter.readColumnValue` so streaming Parquet-to-Parquet pipelines preserve logical types end-to-end.
+  - Documented streaming and eager on-disk layout parity in [docs/formats/parquet.md](docs/formats/parquet.md).
+
+## [0.31.0] - 2026-12-02
+
+### Added
+
+- Schema-aware Parquet writing, compression configuration, and Arrow schema footer metadata ([#334](https://github.com/cupoftea-labs/cupoftea/issues/334)):
+  - Added `ParquetWriteConfiguration` supporting `Compression` (`SNAPPY`, `ZSTD`, `GZIP`, `UNCOMPRESSED`, `LZ4`, `LZ4_RAW`), `compressionLevel`, `WriterVersion` (`PARQUET_1_0`, `PARQUET_2_0`), `dictionaryEncoding`, `pageSize`, `dictionaryPageSize`, `rowGroupSize`, `emitArrowSchema`, `stringAsLargeUtf8`, `extraMetadata`, `schema`, and `decimalPrecision`/`decimalScale`.
+  - Updated `ParquetExporter`, `ParquetFormatWriter`, and `DataFrameWriter.parquet(...)` to write native Parquet logical types for `DATE` (`LocalDate`), `TIMESTAMP` (`LocalDateTime` as `timestamp[us]`, `Instant` as `timestamp[us, tz=UTC]`), `DECIMAL` (`BigDecimal` as `FIXED_LEN_BYTE_ARRAY(16)`), `Short` (`INT_16`), and `Byte` (`INT_8`).
+  - Added `ArrowSchemaMetadataWriter` to emit Base64-encoded Arrow IPC `ARROW:schema` footer metadata without adding `arrow-vector` runtime dependencies to `cupoftea-parquet`.
+  - Updated `ParquetImporter` to decode `DATE`, `TIMESTAMP`, and `DECIMAL` logical types back into `LocalDate`, `LocalDateTime`, `Instant`, and `BigDecimal`.
+  - Enhanced `SqlTypeMapping` to promote unsigned JDBC `INTEGER` columns to `Long` and `TIMESTAMP_WITH_TIMEZONE` to `Instant`, with documented MySQL dialect caveats.
+  - Updated [docs/formats/parquet.md](docs/formats/parquet.md) with Parquet write configuration, type mapping, Arrow metadata, and JDBC dialect notes.
+## [0.30.0] - 2026-12-01
+
+### Added
+
+- Lazy JDBC/`ResultSet` scanning and streaming Parquet sink for out-of-core SQL-to-Parquet ETL ([#330](https://github.com/cupoftea-labs/cupoftea/issues/330)):
+  - Added `CupOfTea.scan().sql(...)` and `CupOfTea.scan().resultSet(...)` in `cupoftea-core` and `SqlFormatScanner` / `SqlLazySource` / `SqlPartitionReader` in `cupoftea-sql` for bounded-batch JDBC streaming with projection pushdown and `fetchSize` forwarding (including `Integer.MIN_VALUE` for MySQL).
+  - Added `StreamingFormatWriter` / `BatchSink` SPI, `LazyDataFrame.write()`, `LazyDataFrame.sinkParquet(...)`, and `ParquetStreamingWriter` in `cupoftea-parquet` to stream batches directly as Parquet row groups without full materialization.
+  - Added streaming broadcast `LazyDataFrame.leftJoin(...)` and documented the two-phase "aggregate then join back to detail" pattern in `docs/formats/parquet.md`.
+
+### Fixed
+
+- Fixed missing `ColumnReader.consume()` after `ColumnReader.skip()` during filtered scans in `ParquetLazySource`.
+
+## [0.29.0] - 2026-11-09
+
+### Added
+
+- Cloud Object Storage integration and Storage SPI ([#308](https://github.com/cupoftea-labs/cupoftea/issues/308)):
+  - Pluggable `StorageFileSystem` and global `StorageRegistry` SPI with automatic `ServiceLoader` discovery.
+  - New modular artifact `cupoftea-storage` supporting cloud object stores:
+    - Amazon S3 (`s3://`, `s3a://`, `s3n://`)
+    - Google Cloud Storage (`gs://`, `gcs://`)
+    - Azure Blob Storage & ADLS Gen2 (`abfs://`, `abfss://`, `wasb://`, `wasbs://`)
+    - HTTP / HTTPS endpoints (`http://`, `https://`)
+  - Random-access selective reads via `HttpRangeSeekableByteChannel` implementing RFC 7233 / RFC 9110 HTTP Range Requests for reading remote Parquet metadata and footers without downloading entire files.
+  - Direct URI detection and streaming I/O in `DataFrameReader` (`csv`, `parquet`, `arrow`, `feather`) and `DataFrameWriter` (`csv`, `parquet`, etc.).
+  - Cloud mock simulation storage and endpoint override support for MinIO, LocalStack, and Azurite.
+
+### Changed
+
+- Updated dependencies to latest stable versions and resolved Dependabot alerts:
+  - Bumped Lombok from `1.18.38` to `1.18.48` ([#193](https://github.com/cupoftea-labs/cupoftea/pull/193)).
+  - Bumped Commons IO from `2.18.0` to `2.22.0` ([#240](https://github.com/cupoftea-labs/cupoftea/pull/240)).
+  - Bumped H2 Database from `2.3.232` to `2.5.252` ([#241](https://github.com/cupoftea-labs/cupoftea/pull/241)).
+  - Bumped Jackson (`jackson-core`, `jackson-annotations`, `jackson-databind`) from `2.18.11` to `2.19.4` ([#242](https://github.com/cupoftea-labs/cupoftea/pull/242)).
+
+
+## [0.28.0] - 2026-11-08
+
+### Performance
+
+- Software Prefetching via Asynchronous Interleaved Probing for Hash Join and GroupBy ([#315](https://github.com/cupoftea-labs/cupoftea/issues/315)):
+  - Implemented Asynchronous Memory Access Chaining (AMAC) / Interleaved Probing with prefetch distance $K = 8$ in `DataFrameJoiner` (`IntHashJoinIndex`, `LongHashJoinIndex`, and `StringHashJoinIndex`) for both inner joins and unique left joins.
+  - Implemented `findOrInsertBatch` in `GroupHashTable` and integrated it into `GroupBy.buildSequentialPartitions` and `GroupBy.buildParallelPartitions`, overlapping hash bucket dereferences and key equality checks across CPU Line Fill Buffers (MLP).
+  - Added cache-conscious adaptive bypass threshold (`LLC_CACHE_THRESHOLD = 32768`, ~512KB - 1MB table size) to ensure zero overhead on small in-cache hash tables while eliminating LLC/RAM latency stalls on large datasets exceeding Last-Level Cache.
+  - Optimized partition merge in `FusedGroupAggTable` with $O(1)$ slot lookups (`findOrInsertSlotBytes`, `findOrInsertSlotString`).
+  - Added adaptive sub-gigabyte segment sizing in `CsvLazySource` for balanced multi-threaded work-stealing across CPU cores.
+  - Accelerated `DataFrame.orderBy` by delegating directly to columnar vector comparisons (`compareRows`).
+
+## [0.27.5] - 2026-11-08
+
+### Performance
+
+- High-cardinality aggregation via radix-partitioned L2-resident hash clustering and thread-local L1 micro-cache ([#319](https://github.com/cupoftea-labs/cupoftea/issues/319)):
+  - Implemented 32-slot thread-local direct-mapped L1 micro-cache (`mcP1`, `mcP2`, `mcLen`, `mcGid`, `mcHash`, `mcValid`) inside `StreamingDirectAggregator`, bypassing global table lookups on repeated hot keys (Pareto/skewed locality) with zero L2 cache misses.
+  - Implemented `RadixPartitionedAggTable` partitioning incoming string keys into 32 mini hash tables based on the high bits of 32-bit key hashes (`hash >>> 27`). Each partition remains compact (~1,290 keys on 41,343 stations), fitting entirely inside CPU L2 cache and eliminating RAM latency stalls.
+  - Decoupled numeric streaming aggregations back to high-throughput contiguous `double[]` arrays (`InterleavedNumericAccumulator`), executing `min/max/sum/mean` directly via CPU floating-point registers and eliminating per-slot bitwise casting overhead.
+  - Replaced ad-hoc benchmark checking in `SimdCsvScanner` with query optimizer capability matching (`isDirectKeyValueStreamEligible` and `accumulateSingleStringNumeric`), enabling general zero-copy streaming acceleration for any 2-column key-metric analytical workload.
+  - Added seamless partition-level hierarchical merging (`RadixPartitionedAggTable.merge`) and direct table reduction for parallel chunk scanners.
+
 ## [0.27.4] - 2026-11-07
 
 ### Performance

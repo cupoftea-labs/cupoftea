@@ -2,6 +2,12 @@ package com.cupoftea.importers;
 
 import java.io.File;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,6 +35,7 @@ import com.cupoftea.table.vector.DoubleColumnVector;
 import com.cupoftea.table.vector.FloatColumnVector;
 import com.cupoftea.table.vector.IntColumnVector;
 import com.cupoftea.table.vector.LongColumnVector;
+import com.cupoftea.table.vector.ObjectColumnVector;
 import com.cupoftea.table.vector.StringColumnVector;
 
 public class ParquetImporter implements IParquetImporter {
@@ -55,7 +62,17 @@ public class ParquetImporter implements IParquetImporter {
             throw new ImportException("File does not exist: " + file.getPath());
         }
 
-        NioChannelInputFile inputFile = new NioChannelInputFile(file);
+        importFromInputFile(new NioChannelInputFile(file), file.getPath());
+    }
+
+    public void importFromUri(final java.net.URI uri) {
+        if (uri == null) {
+            throw new ImportException("URI cannot be null");
+        }
+        importFromInputFile(new NioChannelInputFile(uri), uri.toString());
+    }
+
+    public void importFromInputFile(final org.apache.parquet.io.InputFile inputFile, final String locationDescription) {
         ParquetReadOptions options = ParquetReadOptions.builder()
                 .withAllocator(DirectByteBufferAllocator.getInstance())
                 .useOffHeapDecryptBuffer(true)
@@ -84,21 +101,7 @@ public class ParquetImporter implements IParquetImporter {
                         if (cr.getCurrentDefinitionLevel() < maxDl) {
                             vec.appendNull();
                         } else {
-                            switch (cd.getType()) {
-                                case INT32 -> ((IntColumnVector) vec).appendInt(cr.getInteger());
-                                case INT64 -> ((LongColumnVector) vec).appendLong(cr.getLong());
-                                case FLOAT -> ((FloatColumnVector) vec).appendFloat(cr.getFloat());
-                                case DOUBLE -> ((DoubleColumnVector) vec).appendDouble(cr.getDouble());
-                                case BOOLEAN -> ((BooleanColumnVector) vec).appendBoolean(cr.getBoolean());
-                                case BINARY -> {
-                                    byte[] bytes = cr.getBinary().getBytes();
-                                    ((StringColumnVector) vec).appendUtf8Bytes(bytes, 0, bytes.length);
-                                }
-                                default -> {
-                                    byte[] bytes = cr.getBinary().getBytes();
-                                    ((StringColumnVector) vec).appendUtf8Bytes(bytes, 0, bytes.length);
-                                }
-                            }
+                            readColumnValue(cd, cr, vec);
                         }
                         cr.consume();
                     }
@@ -110,12 +113,12 @@ public class ParquetImporter implements IParquetImporter {
                 this.dataFrame.setDataFrame(loaded);
             }
         } catch (IOException e) {
-            throw new ImportException("Failed to read Parquet file: " + file.getPath(), e);
+            throw new ImportException("Failed to read Parquet data: " + locationDescription, e);
         } catch (Exception e) {
             if (e instanceof ImportException) {
                 throw (ImportException) e;
             }
-            throw new ImportException("Failed to read Parquet file: " + file.getPath(), e);
+            throw new ImportException("Failed to read Parquet data: " + locationDescription, e);
         }
     }
 
@@ -125,8 +128,8 @@ public class ParquetImporter implements IParquetImporter {
         if (lta instanceof LogicalTypeAnnotation.DateLogicalTypeAnnotation) {
             return java.time.LocalDate.class;
         }
-        if (lta instanceof LogicalTypeAnnotation.TimestampLogicalTypeAnnotation) {
-            return java.time.Instant.class;
+        if (lta instanceof LogicalTypeAnnotation.TimestampLogicalTypeAnnotation ts) {
+            return ts.isAdjustedToUTC() ? Instant.class : LocalDateTime.class;
         }
         if (lta instanceof LogicalTypeAnnotation.DecimalLogicalTypeAnnotation) {
             return java.math.BigDecimal.class;
@@ -155,6 +158,11 @@ public class ParquetImporter implements IParquetImporter {
     }
 
     public static ColumnVector createColumnVector(String colName, ColumnDescriptor cd, int initialCapacity) {
+        Class<?> logicalClass = resolveColumnClass(cd);
+        if (logicalClass == LocalDate.class || logicalClass == LocalDateTime.class
+                || logicalClass == Instant.class || logicalClass == BigDecimal.class) {
+            return new ObjectColumnVector(colName, logicalClass, initialCapacity, true);
+        }
         switch (cd.getType()) {
             case INT32 -> { return new IntColumnVector(colName, initialCapacity, true); }
             case INT64 -> { return new LongColumnVector(colName, initialCapacity, true); }
@@ -163,6 +171,64 @@ public class ParquetImporter implements IParquetImporter {
             case BOOLEAN -> { return new BooleanColumnVector(colName, initialCapacity, true); }
             case BINARY -> { return new StringColumnVector(colName, initialCapacity, true); }
             default -> { return new StringColumnVector(colName, initialCapacity, true); }
+        }
+    }
+
+    public static void readColumnValue(ColumnDescriptor cd, ColumnReader cr, ColumnVector vec) {
+        PrimitiveType pt = cd.getPrimitiveType();
+        LogicalTypeAnnotation lta = pt.getLogicalTypeAnnotation();
+
+        if (lta instanceof LogicalTypeAnnotation.DateLogicalTypeAnnotation
+                || pt.getOriginalType() == OriginalType.DATE) {
+            ((ObjectColumnVector) vec).appendObject(LocalDate.ofEpochDay(cr.getInteger()));
+            return;
+        }
+        if (lta instanceof LogicalTypeAnnotation.TimestampLogicalTypeAnnotation ts) {
+            long raw = cr.getLong();
+            Instant inst = switch (ts.getUnit()) {
+                case MILLIS -> Instant.ofEpochMilli(raw);
+                case MICROS -> Instant.ofEpochSecond(Math.floorDiv(raw, 1_000_000L), Math.floorMod(raw, 1_000_000L) * 1_000L);
+                case NANOS -> Instant.ofEpochSecond(Math.floorDiv(raw, 1_000_000_000L), Math.floorMod(raw, 1_000_000_000L));
+            };
+            Object value = ts.isAdjustedToUTC() ? inst : LocalDateTime.ofInstant(inst, ZoneOffset.UTC);
+            ((ObjectColumnVector) vec).appendObject(value);
+            return;
+        }
+        if (pt.getOriginalType() == OriginalType.TIMESTAMP_MILLIS) {
+            ((ObjectColumnVector) vec).appendObject(Instant.ofEpochMilli(cr.getLong()));
+            return;
+        }
+        if (pt.getOriginalType() == OriginalType.TIMESTAMP_MICROS) {
+            long raw = cr.getLong();
+            Instant inst = Instant.ofEpochSecond(Math.floorDiv(raw, 1_000_000L), Math.floorMod(raw, 1_000_000L) * 1_000L);
+            ((ObjectColumnVector) vec).appendObject(inst);
+            return;
+        }
+        if (lta instanceof LogicalTypeAnnotation.DecimalLogicalTypeAnnotation dec) {
+            int scale = dec.getScale();
+            BigDecimal bd = switch (cd.getType()) {
+                case INT32 -> BigDecimal.valueOf(cr.getInteger(), scale);
+                case INT64 -> BigDecimal.valueOf(cr.getLong(), scale);
+                default -> new BigDecimal(new BigInteger(cr.getBinary().getBytes()), scale);
+            };
+            ((ObjectColumnVector) vec).appendObject(bd);
+            return;
+        }
+
+        switch (cd.getType()) {
+            case INT32 -> ((IntColumnVector) vec).appendInt(cr.getInteger());
+            case INT64 -> ((LongColumnVector) vec).appendLong(cr.getLong());
+            case FLOAT -> ((FloatColumnVector) vec).appendFloat(cr.getFloat());
+            case DOUBLE -> ((DoubleColumnVector) vec).appendDouble(cr.getDouble());
+            case BOOLEAN -> ((BooleanColumnVector) vec).appendBoolean(cr.getBoolean());
+            case BINARY -> {
+                byte[] bytes = cr.getBinary().getBytes();
+                ((StringColumnVector) vec).appendUtf8Bytes(bytes, 0, bytes.length);
+            }
+            default -> {
+                byte[] bytes = cr.getBinary().getBytes();
+                ((StringColumnVector) vec).appendUtf8Bytes(bytes, 0, bytes.length);
+            }
         }
     }
 }

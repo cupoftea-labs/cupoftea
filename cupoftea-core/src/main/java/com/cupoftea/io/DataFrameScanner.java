@@ -223,4 +223,42 @@ public class DataFrameScanner {
         }
         return scan("xml", buildOptions().file(file).option("configuration", configuration).build());
     }
+
+    // --- SQL / JDBC Scanning ---
+
+    public LazyCupOfTea sql(java.sql.Connection conn, String query) {
+        return scan("sql", buildOptions().option("connection", conn).option("query", query).build());
+    }
+
+    public LazyCupOfTea sql(java.sql.Connection conn, String query, Object configuration) {
+        if (configuration instanceof ScanOptions so) {
+            return scan("sql", so);
+        }
+        return scan("sql", buildOptions().option("connection", conn).option("query", query)
+                .option("configuration", configuration).build());
+    }
+
+    public LazyCupOfTea sql(javax.sql.DataSource dataSource, String query) {
+        return scan("sql", buildOptions().option("dataSource", dataSource).option("query", query).build());
+    }
+
+    public LazyCupOfTea sql(javax.sql.DataSource dataSource, String query, Object configuration) {
+        if (configuration instanceof ScanOptions so) {
+            return scan("sql", so);
+        }
+        return scan("sql", buildOptions().option("dataSource", dataSource).option("query", query)
+                .option("configuration", configuration).build());
+    }
+
+    public LazyCupOfTea resultSet(java.sql.ResultSet rs) {
+        return scan("sql", buildOptions().option("resultSet", rs).build());
+    }
+
+    public LazyCupOfTea resultSet(java.sql.ResultSet rs, Object configuration) {
+        if (configuration instanceof ScanOptions so) {
+            return scan("sql", so);
+        }
+        return scan("sql", buildOptions().option("resultSet", rs)
+                .option("configuration", configuration).build());
+    }
 }

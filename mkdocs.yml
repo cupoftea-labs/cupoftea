@@ -82,6 +82,7 @@ nav:
       - HTML: formats/html.md
       - YAML: formats/yaml.md
       - XML: formats/xml.md
+      - SQL / JDBC: formats/sql.md
   - Organization & Community:
       - Contributing Guide: community/contributing.md
       - Performance & Benchmarks: community/benchmarks.md
