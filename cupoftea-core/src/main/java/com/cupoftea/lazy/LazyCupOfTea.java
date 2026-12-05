@@ -15,7 +15,12 @@ import java.util.function.Predicate;
 
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.CupOfTeaException;
+import com.cupoftea.exceptions.ExportException;
+import com.cupoftea.io.LazyDataFrameWriter;
+import com.cupoftea.spi.BatchSink;
 import com.cupoftea.spi.ScanOptions;
+import com.cupoftea.spi.StreamingFormatWriter;
+import com.cupoftea.spi.WriteOptions;
 import com.cupoftea.table.Aggregate;
 import com.cupoftea.table.Aggregation;
 import com.cupoftea.table.Column;
@@ -36,6 +41,9 @@ public class LazyCupOfTea implements LazyDataFrame {
     private LazyGroupBy groupBy = null;
     private Aggregate[] aggregates = null;
     private List<String> orderColumns = null;
+    private CupOfTea joinTable = null;
+    private List<String> joinLeftOn = null;
+    private List<String> joinRightOn = null;
 
     private boolean parallel = true;
     private ExecutorService executor = null;
@@ -188,6 +196,46 @@ public class LazyCupOfTea implements LazyDataFrame {
         return orderBy(columns);
     }
 
+    @Override
+    public LazyCupOfTea leftJoin(CupOfTea other, String... on) {
+        if (other == null) {
+            throw new IllegalArgumentException("Right DataFrame cannot be null");
+        }
+        if (on == null || on.length == 0) {
+            throw new IllegalArgumentException("At least one join key must be specified");
+        }
+        return leftJoin(other, Arrays.asList(on), Arrays.asList(on));
+    }
+
+    @Override
+    public LazyCupOfTea leftJoin(CupOfTea other, List<String> on) {
+        return leftJoin(other, on, on);
+    }
+
+    @Override
+    public LazyCupOfTea leftJoin(CupOfTea other, String leftOn, String rightOn) {
+        return leftJoin(other, Collections.singletonList(leftOn), Collections.singletonList(rightOn));
+    }
+
+    @Override
+    public LazyCupOfTea leftJoin(CupOfTea other, List<String> leftOn, List<String> rightOn) {
+        if (other == null) {
+            throw new IllegalArgumentException("Right DataFrame cannot be null");
+        }
+        if (leftOn == null || rightOn == null || leftOn.isEmpty() || leftOn.size() != rightOn.size()) {
+            throw new IllegalArgumentException("Join key lists must be non-empty and of equal length");
+        }
+        this.joinTable = other;
+        this.joinLeftOn = new ArrayList<>(leftOn);
+        this.joinRightOn = new ArrayList<>(rightOn);
+        return this;
+    }
+
+    @Override
+    public LazyDataFrameWriter write() {
+        return new LazyDataFrameWriter(this);
+    }
+
     LazyCupOfTea withGroupBy(LazyGroupBy groupBy) {
         this.groupBy = groupBy;
         return this;
@@ -295,6 +343,9 @@ public class LazyCupOfTea implements LazyDataFrame {
         if (selectColumns != null) {
             sb.append("  Select: ").append(selectColumns).append("\n");
         }
+        if (joinTable != null) {
+            sb.append("  LeftJoin (Broadcast): on ").append(joinLeftOn).append(" = ").append(joinRightOn).append("\n");
+        }
         if (groupBy != null) {
             sb.append("  GroupBy: ").append(Arrays.toString(groupBy.getColumns())).append("\n");
             if (groupBy.getAggregates() != null) {
@@ -321,7 +372,14 @@ public class LazyCupOfTea implements LazyDataFrame {
         boolean hasGroupBy = groupBy != null;
         boolean hasAgg = (hasGroupBy && groupBy.getAggregates() != null && groupBy.getAggregates().length > 0)
                 || (aggregates != null && aggregates.length > 0);
-        return hasAgg && filters.isEmpty() && limit < 0 && selectColumns == null;
+        return hasAgg && filters.isEmpty() && limit < 0 && selectColumns == null && joinTable == null;
+    }
+
+    public boolean canStreamSink() {
+        boolean hasGroupBy = groupBy != null;
+        boolean hasAgg = (hasGroupBy && groupBy.getAggregates() != null && groupBy.getAggregates().length > 0)
+                || (aggregates != null && aggregates.length > 0);
+        return !hasAgg && (orderColumns == null || orderColumns.isEmpty());
     }
 
     // --- Materialization (collect) ---
@@ -346,7 +404,7 @@ public class LazyCupOfTea implements LazyDataFrame {
         List<String> projCols = null;
         long mask = -1L;
 
-        if (selectColumns != null && !selectColumns.isEmpty()) {
+        if (selectColumns != null && !selectColumns.isEmpty() && joinTable == null) {
             projCols = selectColumns;
         } else if (canFuseScanAggregate()) {
             List<String> needed = new ArrayList<>();
@@ -505,6 +563,106 @@ public class LazyCupOfTea implements LazyDataFrame {
         }
     }
 
+    /**
+     * Streams partitions through filter/join/projection operators directly into a {@link BatchSink}
+     * without materializing the full dataset in memory.
+     */
+    public void sinkTo(StreamingFormatWriter writer, WriteOptions writeOptions) {
+        if (writer == null) {
+            throw new IllegalArgumentException("StreamingFormatWriter cannot be null");
+        }
+        if (writeOptions == null) {
+            throw new IllegalArgumentException("WriteOptions cannot be null");
+        }
+
+        ScanContext context = createScanContext();
+        List<PartitionReader> partitions = source.getPartitions(context);
+
+        WriteOptions effectiveOptions = writeOptions;
+        if (writeOptions.getOption("schema") == null && joinTable == null) {
+            Schema projectedSchema = resolveProjectedSchema();
+            if (projectedSchema != null) {
+                effectiveOptions = WriteOptions.builder()
+                        .file(writeOptions.getFile())
+                        .path(writeOptions.getPath())
+                        .uri(writeOptions.getUri())
+                        .options(writeOptions.getOptions())
+                        .option("schema", projectedSchema)
+                        .build();
+            }
+        }
+
+        long remaining = limit >= 0 ? limit : Long.MAX_VALUE;
+        try (BatchSink sink = writer.open(effectiveOptions)) {
+            for (PartitionReader partition : partitions) {
+                try (partition) {
+                    boolean filtersApplied = partition.hasAppliedFilters();
+                    CupOfTea batch;
+                    while (remaining > 0 && (batch = partition.nextBatch()) != null) {
+                        batch = processBatch(batch, filtersApplied);
+                        if (batch.size() > 0) {
+                            if (batch.size() > remaining) {
+                                batch = batch.head((int) remaining);
+                            }
+                            remaining -= batch.size();
+                            sink.writeBatch(batch);
+                        }
+                    }
+                }
+                if (remaining <= 0) {
+                    break;
+                }
+            }
+            sink.finish();
+        } catch (IOException e) {
+            throw new ExportException("I/O error during lazy streaming sink: " + e.getMessage(), e);
+        } finally {
+            closePartitionsQuietly(partitions);
+        }
+    }
+
+    private Schema resolveProjectedSchema() {
+        Schema sourceSchema = source.getSchema();
+        if (sourceSchema == null || selectColumns == null || selectColumns.isEmpty()) {
+            return sourceSchema;
+        }
+        List<Column> projected = new ArrayList<>(selectColumns.size());
+        for (String colName : selectColumns) {
+            Column col = sourceSchema.getColumn(colName);
+            if (col != null) {
+                projected.add(col);
+            }
+        }
+        return projected.isEmpty() ? sourceSchema : new Schema(projected);
+    }
+
+    private CupOfTea processBatch(CupOfTea batch, boolean filtersApplied) {
+        if (!filtersApplied && !filters.isEmpty()) {
+            for (IFilter filter : filters) {
+                batch = batch.filter(filter);
+                if (batch.size() == 0) {
+                    return batch;
+                }
+            }
+        }
+        if (joinTable != null && batch.size() > 0) {
+            batch = batch.leftJoin(joinTable, joinLeftOn, joinRightOn);
+        }
+        if (selectColumns != null && !selectColumns.isEmpty() && batch.getHeaders().size() > selectColumns.size()) {
+            batch = batch.select(selectColumns);
+        }
+        return batch;
+    }
+
+    private static void closePartitionsQuietly(List<PartitionReader> partitions) {
+        for (PartitionReader partition : partitions) {
+            try {
+                partition.close();
+            } catch (IOException ignored) {
+            }
+        }
+    }
+
     private CupOfTea collectRows(List<PartitionReader> partitions) {
         List<CupOfTea> collected = new ArrayList<>();
         long remaining = limit >= 0 ? limit : Long.MAX_VALUE;
@@ -518,10 +676,10 @@ public class LazyCupOfTea implements LazyDataFrame {
                     try (partition) {
                         CupOfTea batch;
                         while ((batch = partition.nextBatch()) != null) {
-                            if (selectColumns != null && !selectColumns.isEmpty() && batch.getHeaders().size() > selectColumns.size()) {
-                                batch = batch.select(selectColumns);
+                            batch = processBatch(batch, true);
+                            if (batch.size() > 0) {
+                                partCollected.add(batch);
                             }
-                            partCollected.add(batch);
                         }
                     } catch (IOException e) {
                         throw new CupOfTeaException("I/O error during parallel lazy collect", e);
@@ -551,16 +709,8 @@ public class LazyCupOfTea implements LazyDataFrame {
                         boolean filtersApplied = partition.hasAppliedFilters();
                         CupOfTea batch;
                         while ((batch = partition.nextBatch()) != null && remaining > 0) {
-                            if (!filtersApplied) {
-                                for (IFilter filter : filters) {
-                                    batch = batch.filter(filter);
-                                    if (batch.size() == 0) break;
-                                }
-                            }
+                            batch = processBatch(batch, filtersApplied);
                             if (batch.size() > 0) {
-                                if (selectColumns != null && !selectColumns.isEmpty() && batch.getHeaders().size() > selectColumns.size()) {
-                                    batch = batch.select(selectColumns);
-                                }
                                 if (batch.size() > remaining) {
                                     batch = batch.head((int) remaining);
                                 }
@@ -574,16 +724,12 @@ public class LazyCupOfTea implements LazyDataFrame {
                     if (remaining <= 0) break;
                 }
             } finally {
-                for (PartitionReader partition : partitions) {
-                    try {
-                        partition.close();
-                    } catch (IOException ignored) {}
-                }
+                closePartitionsQuietly(partitions);
             }
         }
 
         if (collected.isEmpty()) {
-            Schema schema = source.getSchema();
+            Schema schema = resolveProjectedSchema();
             return schema != null ? new CupOfTea(schema) : new CupOfTea();
         }
 
