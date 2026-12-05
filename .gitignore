@@ -46,4 +46,7 @@ site/
 ### Benchmark Generated Outputs ###
 benchmarks/results/
 
+### Local Agent Configs ###
+.agents/
+
 

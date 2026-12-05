@@ -7,14 +7,14 @@
     <parent>
         <groupId>io.github.cupoftea-labs</groupId>
         <artifactId>cupoftea-parent</artifactId>
-    <version>0.27.4</version>
+    <version>0.27.5</version>
     </parent>
 
     <artifactId>cupoftea-core</artifactId>
     <packaging>jar</packaging>
 
     <name>CupOfTea Core</name>
-    <description>Core DataFrame engine, schema, expressions, converters, and ServiceLoader IO interfaces.</description>
+    <description>Core DataFrame engine for Java data analysis, statistical computing, columnar processing, schema, expressions, and ServiceLoader IO interfaces.</description>
 
     <dependencies>
         <dependency>
