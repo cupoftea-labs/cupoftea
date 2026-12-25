@@ -6,10 +6,7 @@ jmh-result*.json
 !**/src/test/**/target/
 
 ### IntelliJ IDEA ###
-.idea/modules.xml
-.idea/jarRepositories.xml
-.idea/compiler.xml
-.idea/libraries/
+/.idea/
 *.iws
 *.iml
 *.ipr
@@ -39,6 +36,10 @@ build/
 ### Mac OS ###
 .DS_Store
 .aider*
+
+### Python ###
+__pycache__/
+*.py[cod]
 
 ### Documentation Site Build ###
 site/

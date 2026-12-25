@@ -69,10 +69,26 @@ jobs:
           echo "TAG_NAME=${TAG_NAME}" >> $GITHUB_OUTPUT
           echo "Detected version: ${VERSION}, tag: ${TAG_NAME}"
 
+      - name: Check if Release Already Exists
+        id: check_tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.get_version.outputs.TAG_NAME }}"
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && gh release view "$TAG" >/dev/null 2>&1; then
+            echo "GitHub Release $TAG already exists. Skipping duplicate release."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Proceeding with release for $TAG."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Verify build and test suite
+        if: steps.check_tag.outputs.exists == 'false'
         run: mvn -B verify
 
       - name: Generate release notes
+        if: steps.check_tag.outputs.exists == 'false'
         id: extract_notes
         run: |
           TAG="${{ steps.get_version.outputs.TAG_NAME }}"
@@ -81,9 +97,23 @@ jobs:
             --new-tag "$TAG" \
             --changelog CHANGELOG.md \
             --output RELEASE_NOTES.md
-          cat RELEASE_NOTES.md
+          python3 -c "
+          from pathlib import Path
+          p = Path('RELEASE_NOTES.md')
+          text = p.read_text(encoding='utf-8')
+          max_chars = 120000
+          if len(text) > max_chars:
+              footer = '\n\n---\n> *Release notes truncated to respect GitHub Releases limit. See CHANGELOG.md for full history.*\n'
+              cut = text[:max_chars - len(footer)]
+              nl = cut.rfind('\n')
+              if nl > 0:
+                  cut = cut[:nl]
+              p.write_text(cut.rstrip() + footer, encoding='utf-8')
+          "
+          echo "Release notes size (bytes): $(wc -c < RELEASE_NOTES.md)"
 
       - name: Publish to Maven Central Portal
+        if: steps.check_tag.outputs.exists == 'false'
         env:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
@@ -94,6 +124,7 @@ jobs:
             -Dgpg.passphrase="${GPG_PASSPHRASE}"
 
       - name: Create or Update Git Tag and GitHub Release
+        if: steps.check_tag.outputs.exists == 'false'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -102,7 +133,12 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          
+
+          if ! gh release view "$TAG" >/dev/null 2>&1 && git ls-remote --tags origin "refs/tags/$TAG" | grep -q "$TAG"; then
+            echo "Removing orphan tag $TAG without published release..."
+            git push origin ":refs/tags/$TAG"
+          fi
+
           if ! git rev-parse "$TAG" >/dev/null 2>&1; then
             echo "Creating git tag $TAG..."
             git tag -a "$TAG" -m "Release $TAG"
