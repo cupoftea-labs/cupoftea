@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Adopted `## [Unreleased]` changelog workflow for `develop` PRs, consolidating entries only during release preparation (`develop -> master`).
+- Added automated scripts for Maven SemVer bumps (`.github/scripts/bump-version.py`), release consolidation (`.github/scripts/prepare-release.py`), and dependency/action anti-downgrade verification (`.github/scripts/check-no-dependency-downgrade.py`).
+- Added `.github/workflows/dependabot-semver-bump.yml` (`/bump` command) and hardened `.github/workflows/release.yml` with idempotent release checks and orphan-tag cleanup.
+- Updated `.gitignore` to ignore the entire `/.idea/` directory.
+
 ## [0.36.0] - 2026-12-03
 
 ### Added
