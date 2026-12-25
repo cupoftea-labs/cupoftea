@@ -14,7 +14,7 @@
     <packaging>jar</packaging>
 
     <name>CupOfTea Core</name>
-    <description>Core DataFrame engine, schema, expressions, converters, and ServiceLoader IO interfaces.</description>
+    <description>Core DataFrame engine for Java data analysis, statistical computing, columnar processing, schema, expressions, and ServiceLoader IO interfaces.</description>
 
     <dependencies>
         <dependency>
