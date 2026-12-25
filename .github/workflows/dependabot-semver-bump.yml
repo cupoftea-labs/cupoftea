@@ -79,18 +79,43 @@ jobs:
           python-version: '3.x'
 
       - name: Bump PATCH version if needed
+        env:
+          BASE_REF: ${{ steps.pr.outputs.base_ref }}
         run: |
-          BASE_REF="${{ steps.pr.outputs.base_ref }}"
           git fetch origin "$BASE_REF"
-          BASE_VER=$(python3 -c "import subprocess,xml.etree.ElementTree as ET; r=ET.fromstring(subprocess.check_output(['git','show','origin/${BASE_REF}:pom.xml'],text=True)); ns={'m':r.tag.split('}')[0].strip('{')} if '}' in r.tag else {}; print((r.find('m:version',ns) if ns else r.find('version')).text.strip())")
-          CURR_VER=$(python3 -c "import xml.etree.ElementTree as ET; r=ET.parse('pom.xml').getroot(); ns={'m':r.tag.split('}')[0].strip('{')} if '}' in r.tag else {}; print((r.find('m:version',ns) if ns else r.find('version')).text.strip())")
+          read -r BASE_VER CURR_VER NEXT_VER < <(python3 - <<'PY'
+          import os, re, subprocess, xml.etree.ElementTree as ET
+
+          def parse_ver(xml_text):
+              root = ET.fromstring(xml_text)
+              ns = {"m": root.tag.split("}")[0].strip("{")} if "}" in root.tag else {}
+              elem = root.find("m:version", ns) if ns else root.find("version")
+              if elem is None or not elem.text:
+                  raise SystemExit("Could not extract root <version> from pom.xml")
+              return re.sub(r"-SNAPSHOT$", "", elem.text.strip().lstrip("vV"), flags=re.IGNORECASE)
+
+          base_ref = os.environ["BASE_REF"]
+          base_xml = subprocess.check_output(["git", "show", f"origin/{base_ref}:pom.xml"], text=True)
+          with open("pom.xml", encoding="utf-8") as f:
+              curr_xml = f.read()
+
+          base_ver = parse_ver(base_xml)
+          curr_ver = parse_ver(curr_xml)
+          m = re.match(r"^(\d+)\.(\d+)\.(\d+)$", base_ver)
+          if not m:
+              raise SystemExit(f"Base version '{base_ver}' does not follow MAJOR.MINOR.PATCH")
+          next_ver = f"{m.group(1)}.{m.group(2)}.{int(m.group(3)) + 1}"
+          print(base_ver, curr_ver, next_ver)
+          PY
+          )
 
           if [ "$BASE_VER" = "$CURR_VER" ]; then
-            python3 .github/scripts/bump-version.py --patch --base "origin/$BASE_REF"
+            echo "Bumping Maven reactor version: $CURR_VER -> $NEXT_VER (base: origin/$BASE_REF)"
+            mvn -B versions:set -DnewVersion="$NEXT_VER" -DgenerateBackupPoms=false
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add pom.xml '*/pom.xml'
-            git commit -m "chore(version): bump patch for dependabot PR"
+            git commit -m "chore(version): bump patch to $NEXT_VER for dependabot PR"
             git push
           else
             echo "Version already incremented ($CURR_VER != $BASE_VER)."
