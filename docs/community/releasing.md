@@ -15,7 +15,7 @@ CupOfTea uses GitHub Actions to automate artifact compilation, signing, release 
 
 1. **GitHub Packages (SNAPSHOT releases)**: Automatically deployed on every push to `develop` or `master` via `.github/workflows/publish-snapshot.yml`.
 2. **Maven Central Portal (Stable releases)**: Triggered automatically upon pushing tags matching `v*.*.*` or pushing a release commit to `master`/`main` via `.github/workflows/release.yml`.
-3. **GitHub Releases**: Bundles shaded and individual module JARs, Source JARs, Javadoc JARs, and auto-generated release notes comparing current and previous Git tags.
+3. **GitHub Releases**: Bundles individual module JARs, Source JARs, Javadoc JARs, aggregate CycloneDX SBOMs (`.cdx.json` and `.cdx.xml`), SLSA build provenance attestations (`actions/attest-build-provenance`), and auto-generated release notes comparing current and previous Git tags.
 
 ---
 
@@ -36,6 +36,8 @@ CupOfTea uses GitHub Actions to automate artifact compilation, signing, release 
 - **Requirements**:
   - Artifacts signed via GPG (`maven-gpg-plugin`).
   - Source and Javadoc JARs generated and attached.
+  - CycloneDX 1.6 SBOMs (`bom.json`, `bom.xml`) generated via `cyclonedx-maven-plugin` and attached to the GitHub Release as `cupoftea-<version>-sbom.cdx.json` and `cupoftea-<version>-sbom.cdx.xml`.
+  - SLSA build provenance attestations generated via `actions/attest-build-provenance` for all published `.jar` and CycloneDX SBOM artifacts.
   - Published to Maven Central Portal using `central-publishing-maven-plugin`.
 
 ---
@@ -63,6 +65,26 @@ CupOfTea uses GitHub Actions to automate artifact compilation, signing, release 
      git push origin v0.12.0
      ```
    - Alternatively, trigger via GitHub Actions UI -> **Release & Publish to Maven Central** -> Run workflow.
+
+---
+
+### Verifying Release Integrity (SBOM & SLSA Provenance)
+
+Every CupOfTea release publishes CycloneDX 1.6 SBOMs (`cupoftea-<version>-sbom.cdx.json` and `.cdx.xml`) alongside SLSA build provenance attestations signed via GitHub OIDC. Consumers can verify any downloaded JAR or SBOM with the GitHub CLI:
+
+```bash
+gh attestation verify cupoftea-core-0.36.0.jar --repo cupoftea-labs/cupoftea
+gh attestation verify cupoftea-0.36.0-sbom.cdx.json --repo cupoftea-labs/cupoftea
+```
+
+---
+
+### Recommended Branch & Tag Protection Rulesets
+
+To protect release integrity end-to-end, configure GitHub Repository Rulesets for:
+
+- **`master` (release branch)**: Require pull requests before merging, require passing status checks (`Build & Test`, `Enforce Semantic Versioning`, `SpotBugs + FindSecBugs`, `CodeQL`), block force pushes and branch deletion, and require signed commits.
+- **`v*.*.*` tags**: Restrict creation/deletion to the release workflow / repository administrators and block force-updates to published tags.
 
 ---
 
