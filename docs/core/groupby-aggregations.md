@@ -9,7 +9,7 @@ CupOfTea features a high-performance, cache-conscious GroupBy engine powered by 
 
 ---
 
-## 🏗️ Architecture & Engine Design
+## Architecture & Engine Design
 
 Traditional JVM dataframe libraries group rows by building intermediate maps such as `Map<List<Object>, List<Integer>>` or `Map<Key, RowSet>`. On datasets with millions of rows, this produces:
 1. Millions of temporary `List<Object>` / `Tuple` composite key allocations.
@@ -61,7 +61,7 @@ flowchart TD
 
 ---
 
-## 👥 Grouping Data
+## Grouping Data
 
 To start a grouped query, call `df.groupBy(...)`:
 
@@ -80,7 +80,7 @@ GroupBy byRegionAndDept = df.groupBy("region", "department");
 
 ---
 
-## 📈 Aggregation Functions
+## Aggregation Functions
 
 The `com.cupoftea.table.Aggregations` class provides a rich suite of aggregate builders:
 
@@ -104,7 +104,7 @@ The `com.cupoftea.table.Aggregations` class provides a rich suite of aggregate b
 
 ---
 
-## 💡 Practical Examples
+## Practical Examples
 
 ### 1. High-Performance Multi-Metric Aggregation (1BRC Pattern)
 Compute minimum, mean, maximum, and total counts over millions of records in a single pass:
@@ -149,7 +149,7 @@ CupOfTea tagsByArticle = df.groupBy("article_id")
 
 ---
 
-## ⚡ Parallel Execution (`df.asParallel()`)
+## Parallel Execution (`df.asParallel()`)
 
 When grouping large DataFrames, calling `.asParallel()` partitions the underlying columnar vectors across worker threads.
 Each worker thread builds a thread-local `GroupHashTable` and updates its thread-local `GroupAccumulator` instances:
@@ -171,7 +171,7 @@ CupOfTea customPoolSummary = df.parallel(customExecutor)
 
 ---
 
-## 🛡️ Null Value Semantics
+## Null Value Semantics
 
 Consistent with SQL and pandas standards:
 - Missing/null values are automatically skipped during accumulation (`sum`, `mean`, `min`, `max`, `count(col)`).

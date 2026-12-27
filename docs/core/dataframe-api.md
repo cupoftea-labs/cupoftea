@@ -9,7 +9,7 @@ The core data structures in CupOfTea are `CupOfTea` (fluent user facade), `IData
 
 ---
 
-## 📋 The `Row` API
+## The `Row` API
 
 A `Row` represents a single record in the tabular structure. In CupOfTea, rows are **strongly typed and immutable**.
 
@@ -45,7 +45,7 @@ if (row.getInt("optional_code") == null) {
 
 ---
 
-## 📊 The `CupOfTea` Facade
+## The `CupOfTea` Facade
 
 The `CupOfTea` class wraps an underlying `IDataFrame` and provides pandas-like operations:
 

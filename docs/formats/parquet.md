@@ -9,7 +9,7 @@ The `cupoftea-parquet` module integrates [Apache Parquet](https://parquet.apache
 
 ---
 
-## 📦 Dependency
+## Dependency
 
 ```xml
 <dependency>
@@ -21,7 +21,7 @@ The `cupoftea-parquet` module integrates [Apache Parquet](https://parquet.apache
 
 ---
 
-## 📖 Reading Parquet Files
+## Reading Parquet Files
 
 ```java
 CupOfTea df = CupOfTea.read().parquet("lake/events.parquet");
@@ -36,7 +36,7 @@ df.head(10).print();
 
 ---
 
-## ✍️ Writing Parquet Files
+## Writing Parquet Files
 
 ### Default Write (Backward-Compatible)
 
@@ -124,7 +124,7 @@ CupOfTea.scan()
 
 ---
 
-## 🗺️ Type Mapping & Arrow Metadata
+## Type Mapping & Arrow Metadata
 
 | CupOfTea `DataType` | Java Class | Parquet Physical & Logical Type | Arrow Type (when `emitArrowSchema(true)`) |
 |---|---|---|---|
@@ -143,7 +143,7 @@ CupOfTea.scan()
 
 ---
 
-## 🗄️ JDBC → Typed Parquet Notes
+## JDBC → Typed Parquet Notes
 
 When extracting from JDBC with `cupoftea-sql`:
 
@@ -160,7 +160,7 @@ df.write().parquet("claims.parquet", conf);
 
 ---
 
-## 🧩 Columnar Export Hooks (`ColumnarBatchConsumer`)
+## Columnar Export Hooks (`ColumnarBatchConsumer`)
 
 > **Prefer columnar sink; row `getRow` is for random access / small data.**
 

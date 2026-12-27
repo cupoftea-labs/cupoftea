@@ -9,7 +9,7 @@ CupOfTea publishes machine-readable documentation indexes following the [llms.tx
 
 ---
 
-## 🤖 Machine-Readable Endpoints
+## Machine-Readable Endpoints
 
 | Endpoint | Purpose | Best For |
 | :--- | :--- | :--- |
@@ -18,7 +18,7 @@ CupOfTea publishes machine-readable documentation indexes following the [llms.tx
 
 ---
 
-## ⚡ Using with Coding Agents
+## Using with Coding Agents
 
 ### Cursor / Windsurf / Copilot Docs Indexing
 Add `https://cupoftea-labs.github.io/cupoftea/llms.txt` (or `llms-full.txt`) as a custom documentation source in your IDE settings.
@@ -40,7 +40,7 @@ Paste the block below into your project's agent instructions when building with 
 
 ---
 
-## 🔗 Next Steps
+## Next Steps
 
 - Browse the **[Atomic Cookbook](cookbook.md)** for self-contained Java 17+ recipes with full explicit imports.
 - Review **[Comparisons & Migration](comparisons.md)** for architectural trade-offs vs. Tablesaw, DFLib, DuckDB, and Apache Arrow.

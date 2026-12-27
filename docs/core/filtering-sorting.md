@@ -9,7 +9,7 @@ CupOfTea provides intuitive methods for filtering and ordering records.
 
 ---
 
-## 🔍 Row Filtering
+## Row Filtering
 
 Filtering takes a predicate lambda `IFilter` operating on an immutable `Row`:
 
@@ -34,7 +34,7 @@ CupOfTea imputed = df.copy().fillna("N/A");
 
 ---
 
-## ↕️ Sorting & Ordering
+## Sorting & Ordering
 
 Sort rows by one or more columns with ascending or descending order.
 

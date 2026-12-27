@@ -10,41 +10,71 @@ copyright: Copyright &copy; CupOfTea Contributors — Licensed under Apache-2.0
 theme:
   name: material
   custom_dir: docs/overrides
+  logo: assets/logo-white.svg
+  favicon: assets/favicon.svg
   palette:
-    # Light mode
-    - scheme: default
-      primary: teal
-      accent: deep orange
+    # Automatic OS preference
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
+    # Light mode (Steamed Milk + Matcha Forest)
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Switch to dark mode
-    # Dark mode
-    - scheme: slate
-      primary: teal
-      accent: deep orange
+    # Dark mode (Dark Roast + Sage Leaf)
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
-        name: Switch to light mode
+        name: Switch to system preference
   font:
-    text: Roboto
-    code: Roboto Mono
+    text: Inter
+    code: JetBrains Mono
   features:
     - navigation.instant
     - navigation.tracking
     - navigation.tabs
     - navigation.sections
     - navigation.top
+    - navigation.footer
     - search.suggest
     - search.highlight
     - content.code.copy
     - content.code.annotate
     - content.action.edit
 
+extra_css:
+  - stylesheets/extra.css
+
+plugins:
+  - search
+  - social:
+      cards_layout_options:
+        background_color: "#4E5F46"
+        color: "#F9F7F1"
+        font_family: Inter
+
 extra:
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/cupoftea-labs/cupoftea
       name: CupOfTea on GitHub
+    - icon: material/package-variant-closed
+      link: https://central.sonatype.com/namespace/io.github.cupoftea-labs
+      name: CupOfTea on Maven Central
+    - icon: material/bug-outline
+      link: https://github.com/cupoftea-labs/cupoftea/issues
+      name: GitHub Issues
+    - icon: material/robot-outline
+      link: https://cupoftea-labs.github.io/cupoftea/llms.txt
+      name: llms.txt for AI Agents
 
 markdown_extensions:
   - admonition
@@ -62,6 +92,9 @@ markdown_extensions:
   - pymdownx.snippets
   - pymdownx.tabbed:
       alternate_style: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - tables
   - attr_list
   - md_in_html
