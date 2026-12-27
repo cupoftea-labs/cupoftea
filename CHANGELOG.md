@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Supply-chain hardening with CycloneDX SBOMs, SLSA build provenance, and SHA-pinned GitHub Actions ([#351](https://github.com/cupoftea-labs/cupoftea/issues/351)):
+  - Configured `cyclonedx-maven-plugin` (`2.9.3`, CycloneDX 1.6) in the root `pom.xml` (`makeAggregateBom`, skipped in `cupoftea-benchmark`) to generate `bom.json` and `bom.xml` during `package` and attach versioned `cupoftea-<version>-sbom.cdx.json` and `.cdx.xml` artifacts to GitHub Releases.
+  - Added `actions/attest-build-provenance` (`v4.2.2`, SHA-pinned) to `.github/workflows/release.yml` with job-scoped `id-token: write` and `attestations: write` permissions to generate SLSA build provenance attestations for all published `.jar` and CycloneDX SBOM artifacts.
+  - Pinned all remaining GitHub Actions references to full 40-character commit SHAs with explicit `persist-credentials: false` (where git push is not required) and verified least-privilege `permissions:` across all workflows in `.github/workflows/`.
+  - Documented SBOM/SLSA provenance verification (`gh attestation verify`) and recommended branch/tag protection rulesets in [docs/community/releasing.md](docs/community/releasing.md).
+
 - GEO / AI Search and developer-conversion documentation overhaul:
   - Published `docs/llms.txt` and deterministically generated `docs/llms-full.txt` (via `.github/scripts/generate-llms-full.py`) at the root of the documentation site.
   - Added explicit **Comparisons & Migration** guide ([docs/getting-started/comparisons.md](docs/getting-started/comparisons.md)) with honest trade-offs vs. Tablesaw, DFLib, DuckDB JDBC, Apache Arrow, and Apache Spark.
