@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added automated scripts for Maven SemVer bumps (`.github/scripts/bump-version.py`), release consolidation (`.github/scripts/prepare-release.py`), and dependency/action anti-downgrade verification (`.github/scripts/check-no-dependency-downgrade.py`).
 - Added `.github/workflows/dependabot-semver-bump.yml` (`/bump` command) and hardened `.github/workflows/release.yml` with idempotent release checks and orphan-tag cleanup.
 - Updated `.gitignore` to ignore the entire `/.idea/` directory.
+- Configured Dependabot Maven updates to target `develop` (`.github/dependabot.yml`) and made `.github/workflows/dependabot-semver-bump.yml` self-contained so it works even on older PR branches that do not contain `.github/scripts/bump-version.py`.
 
 ## [0.36.0] - 2026-12-03
 

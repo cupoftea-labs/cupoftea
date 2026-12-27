@@ -21,7 +21,10 @@ jobs:
         github.event_name == 'issue_comment' &&
         github.event.issue.pull_request != null &&
         contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
-        startsWith(github.event.comment.body, '/bump')
+        (
+          github.event.comment.body == '/bump' ||
+          startsWith(github.event.comment.body, '/bump ')
+        )
       )
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -79,19 +82,55 @@ jobs:
           python-version: '3.x'
 
       - name: Bump PATCH version if needed
+        env:
+          BASE_REF: ${{ steps.pr.outputs.base_ref }}
         run: |
-          BASE_REF="${{ steps.pr.outputs.base_ref }}"
           git fetch origin "$BASE_REF"
-          BASE_VER=$(python3 -c "import subprocess,xml.etree.ElementTree as ET; r=ET.fromstring(subprocess.check_output(['git','show','origin/${BASE_REF}:pom.xml'],text=True)); ns={'m':r.tag.split('}')[0].strip('{')} if '}' in r.tag else {}; print((r.find('m:version',ns) if ns else r.find('version')).text.strip())")
-          CURR_VER=$(python3 -c "import xml.etree.ElementTree as ET; r=ET.parse('pom.xml').getroot(); ns={'m':r.tag.split('}')[0].strip('{')} if '}' in r.tag else {}; print((r.find('m:version',ns) if ns else r.find('version')).text.strip())")
+          VER_OUTPUT=$(python3 - <<'PY'
+          import os, re, subprocess, xml.etree.ElementTree as ET
 
-          if [ "$BASE_VER" = "$CURR_VER" ]; then
-            python3 .github/scripts/bump-version.py --patch --base "origin/$BASE_REF"
+          def parse_ver(xml_text):
+              root = ET.fromstring(xml_text)
+              ns = {"m": root.tag.split("}")[0].strip("{")} if "}" in root.tag else {}
+              elem = root.find("m:version", ns) if ns else root.find("version")
+              if elem is None or not elem.text:
+                  raise SystemExit("Could not extract root <version> from pom.xml")
+              return re.sub(r"-SNAPSHOT$", "", elem.text.strip().lstrip("vV"), flags=re.IGNORECASE)
+
+          def to_tuple(ver):
+              m = re.match(r"^(\d+)\.(\d+)\.(\d+)$", ver)
+              if not m:
+                  raise SystemExit(f"Version '{ver}' does not follow MAJOR.MINOR.PATCH")
+              return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+
+          base_ref = os.environ["BASE_REF"]
+          base_xml = subprocess.check_output(["git", "show", f"origin/{base_ref}:pom.xml"], text=True)
+          with open("pom.xml", encoding="utf-8") as f:
+              curr_xml = f.read()
+
+          base_ver = parse_ver(base_xml)
+          curr_ver = parse_ver(curr_xml)
+          base_tuple = to_tuple(base_ver)
+          curr_tuple = to_tuple(curr_ver)
+          next_ver = f"{base_tuple[0]}.{base_tuple[1]}.{base_tuple[2] + 1}"
+          needs_bump = "true" if curr_tuple <= base_tuple else "false"
+          print(base_ver, curr_ver, next_ver, needs_bump)
+          PY
+          )
+          read -r BASE_VER CURR_VER NEXT_VER NEEDS_BUMP <<< "$VER_OUTPUT"
+
+          if [ "$NEEDS_BUMP" = "true" ]; then
+            if [ "$CURR_VER" != "$BASE_VER" ]; then
+              echo "::notice::PR version ($CURR_VER) is behind base ($BASE_VER); bumping to $NEXT_VER."
+            fi
+            echo "Bumping Maven reactor version: $CURR_VER -> $NEXT_VER (base: origin/$BASE_REF)"
+            mvn -B versions:set -DnewVersion="$NEXT_VER" -DgenerateBackupPoms=false
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add pom.xml '*/pom.xml'
-            git commit -m "chore(version): bump patch for dependabot PR"
+            git commit -m "chore(version): bump patch to $NEXT_VER for dependabot PR"
             git push
+            echo "::notice::Pushed version bump with GITHUB_TOKEN; GitHub Actions will not auto-trigger pull_request checks on this push. Re-run checks or close/reopen the PR if needed."
           else
-            echo "Version already incremented ($CURR_VER != $BASE_VER)."
+            echo "Version already incremented ($CURR_VER > $BASE_VER)."
           fi
