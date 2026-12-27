@@ -9,15 +9,23 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   publish-snapshot:
     name: Publish Snapshot Artifacts
     runs-on: ubuntu-latest
     if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    permissions:
+      contents: read
+      packages: write
 
     steps:
+      # Audit outbound egress before tightening to `egress-policy: block` with an explicit allowlist.
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -43,4 +51,4 @@ jobs:
           mvn -B clean deploy \
             -DskipTests \
             -DaltSnapshotDeploymentRepository=github::default::https://maven.pkg.github.com/cupoftea-labs/cupoftea \
-            -s ${{ github.workspace }}/settings.xml
+            -s "$GITHUB_WORKSPACE/settings.xml"

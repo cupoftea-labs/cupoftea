@@ -15,16 +15,26 @@ on:
         default: ''
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
   release:
     name: Build, Sign, Deploy & Release
     runs-on: ubuntu-latest
     if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    permissions:
+      contents: write
 
     steps:
+      # Start in audit mode to capture all legitimate release egress endpoints
+      # (Maven Central Portal, Adoptium/Temurin, Apache Maven, GitHub API/uploads/CDN).
+      # Once verified on a production release run, switch to `egress-policy: block`
+      # with an explicit `allowed-endpoints` allowlist.
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -55,27 +65,30 @@ jobs:
 
       - name: Extract project version from pom.xml
         id: get_version
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag_name }}
+          GITHUB_REF_VALUE: ${{ github.ref }}
         run: |
           VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
-          echo "VERSION=${VERSION}" >> $GITHUB_OUTPUT
-          INPUT_TAG="${{ github.event.inputs.tag_name }}"
+          echo "VERSION=${VERSION}" >> "$GITHUB_OUTPUT"
           if [ -n "$INPUT_TAG" ]; then
             TAG_NAME="$INPUT_TAG"
-          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            TAG_NAME="${GITHUB_REF#refs/tags/}"
+          elif [[ "$GITHUB_REF_VALUE" == refs/tags/* ]]; then
+            TAG_NAME="${GITHUB_REF_VALUE#refs/tags/}"
           else
             TAG_NAME="v${VERSION}"
           fi
-          echo "TAG_NAME=${TAG_NAME}" >> $GITHUB_OUTPUT
+          echo "TAG_NAME=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           echo "Detected version: ${VERSION}, tag: ${TAG_NAME}"
 
       - name: Check if Release Already Exists
         id: check_tag
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.get_version.outputs.TAG_NAME }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          TAG="${{ steps.get_version.outputs.TAG_NAME }}"
-          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && gh release view "$TAG" >/dev/null 2>&1; then
+          if [ "$EVENT_NAME" != "workflow_dispatch" ] && gh release view "$TAG" >/dev/null 2>&1; then
             echo "GitHub Release $TAG already exists. Skipping duplicate release."
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
@@ -90,8 +103,9 @@ jobs:
       - name: Generate release notes
         if: steps.check_tag.outputs.exists == 'false'
         id: extract_notes
+        env:
+          TAG: ${{ steps.get_version.outputs.TAG_NAME }}
         run: |
-          TAG="${{ steps.get_version.outputs.TAG_NAME }}"
           echo "Generating comprehensive release notes for $TAG..."
           python3 .github/scripts/generate-release-notes.py \
             --new-tag "$TAG" \
@@ -127,10 +141,9 @@ jobs:
         if: steps.check_tag.outputs.exists == 'false'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.get_version.outputs.TAG_NAME }}
+          VERSION: ${{ steps.get_version.outputs.VERSION }}
         run: |
-          TAG="${{ steps.get_version.outputs.TAG_NAME }}"
-          VERSION="${{ steps.get_version.outputs.VERSION }}"
-
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
