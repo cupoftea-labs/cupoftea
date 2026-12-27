@@ -87,6 +87,8 @@
         <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
         <findsecbugs.version>1.14.0</findsecbugs.version>
         <jazzer.version>0.30.0</jazzer.version>
+        <!-- Overridden only in parser modules that include jazzer-junit tests. -->
+        <surefire.jazzer.argLine></surefire.jazzer.argLine>
     </properties>
 
     <dependencyManagement>
@@ -357,7 +359,7 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.6.0</version>
                     <configuration>
-                        <argLine>--add-opens=java.base/java.nio=ALL-UNNAMED --add-modules=jdk.incubator.vector -XX:+IgnoreUnrecognizedVMOptions -XX:+EnableDynamicAgentLoading -Djdk.attach.allowAttachSelf=true -Djazzer.instrument=com.cupoftea.**</argLine>
+                        <argLine>--add-opens=java.base/java.nio=ALL-UNNAMED --add-modules=jdk.incubator.vector ${surefire.jazzer.argLine}</argLine>
                     </configuration>
                 </plugin>
                 <plugin>

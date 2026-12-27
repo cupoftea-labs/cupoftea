@@ -16,6 +16,10 @@
     <name>CupOfTea CSV</name>
     <description>CSV import/export module powered by OpenCSV.</description>
 
+    <properties>
+        <surefire.jazzer.argLine>-XX:+IgnoreUnrecognizedVMOptions -XX:+EnableDynamicAgentLoading -Djdk.attach.allowAttachSelf=true -Djazzer.instrument=com.cupoftea.**</surefire.jazzer.argLine>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>io.github.cupoftea-labs</groupId>

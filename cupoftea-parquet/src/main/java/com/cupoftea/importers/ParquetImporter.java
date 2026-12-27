@@ -80,11 +80,7 @@ public class ParquetImporter implements IParquetImporter {
                 .build();
         try (ParquetFileReader reader = ParquetFileReader.open(inputFile, options)) {
             MessageType schema = reader.getFileMetaData().getSchema();
-            long recordCount = reader.getRecordCount();
-            if (recordCount < 0) {
-                throw new ImportException("Invalid negative record count in Parquet metadata: " + recordCount);
-            }
-            int initialCapacity = (int) Math.min(recordCount, 1_000_000L);
+            int initialCapacity = resolveInitialCapacity(reader.getRecordCount());
             List<ColumnDescriptor> descriptors = schema.getColumns();
             List<ColumnVector> vectors = new ArrayList<>(descriptors.size());
 
@@ -125,6 +121,15 @@ public class ParquetImporter implements IParquetImporter {
             }
             throw new ImportException("Failed to read Parquet data: " + locationDescription, e);
         }
+    }
+
+    static final int MAX_INITIAL_VECTOR_CAPACITY = 1_000_000;
+
+    static int resolveInitialCapacity(long recordCount) {
+        if (recordCount < 0) {
+            throw new ImportException("Invalid negative record count in Parquet metadata: " + recordCount);
+        }
+        return (int) Math.min(recordCount, MAX_INITIAL_VECTOR_CAPACITY);
     }
 
     public static Class<?> resolveColumnClass(ColumnDescriptor cd) {
