@@ -53,7 +53,7 @@ jobs:
       - name: Install MkDocs Material with Social Cards support
         run: |
           python -m pip install --upgrade pip
-          pip install "mkdocs-material[imaging]"
+          pip install "mkdocs-material[imaging]>=9.5,<10"
 
       - name: Verify llms.txt and llms-full.txt freshness
         run: |

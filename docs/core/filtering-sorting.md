@@ -40,12 +40,13 @@ Sort rows by one or more columns with ascending or descending order.
 
 ```java
 import com.cupoftea.utils.interfaces.Order;
+import com.cupoftea.utils.interfaces.Orderer;
 
 // Sort ascending by age
-CupOfTea sortedByAge = df.orderBy("age", Order.ASCENDING);
+CupOfTea sortedByAge = df.orderBy(new Orderer("age", Order.ASCENDING));
 
 // Sort descending by score
-CupOfTea topScorers = df.orderBy("score", Order.DESCENDING);
+CupOfTea topScorers = df.orderBy(new Orderer("score", Order.DESCENDING));
 ```
 
 ### Null Value Ordering

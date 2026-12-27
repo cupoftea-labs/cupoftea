@@ -58,6 +58,7 @@ public class CsvToParquetRecipe {
 import com.cupoftea.CupOfTea;
 import com.cupoftea.table.Aggregations;
 import com.cupoftea.utils.interfaces.Order;
+import com.cupoftea.utils.interfaces.Orderer;
 
 public class ParallelGroupByRecipe {
     public static void main(String[] args) {
@@ -72,7 +73,7 @@ public class ParallelGroupByRecipe {
                         Aggregations.min("amount").as("min_amount"),
                         Aggregations.max("amount").as("max_amount")
                 )
-                .orderBy("total_amount", Order.DESCENDING);
+                .orderBy(new Orderer("total_amount", Order.DESCENDING));
 
         summary.head(20).print();
     }
