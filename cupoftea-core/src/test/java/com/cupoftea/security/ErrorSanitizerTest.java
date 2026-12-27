@@ -44,7 +44,7 @@ class ErrorSanitizerTest {
     void redactsUserInfoAndSensitiveQueryParamsInUris() {
         URI presigned = URI.create(
                 "https://alice:topSecret@bucket.s3.amazonaws.com/data/sales.parquet"
-                        + "?format=parquet&X-Amz-Signature=deadbeef1234&X-Amz-Security-Token=tok999&sig=sasVal"
+                        + "?format=parquet&key=customer_id&X-Amz-Signature=deadbeef1234&X-Amz-Security-Token=tok999&sig=sasVal"
         );
         String sanitized = ErrorSanitizer.sanitizeUri(presigned);
         assertFalse(sanitized.contains("topSecret"));
@@ -53,9 +53,18 @@ class ErrorSanitizerTest {
         assertFalse(sanitized.contains("sasVal"));
         assertTrue(sanitized.contains("https://alice:***@bucket.s3.amazonaws.com/data/sales.parquet"));
         assertTrue(sanitized.contains("format=parquet"));
+        assertTrue(sanitized.contains("key=customer_id"));
         assertTrue(sanitized.contains("X-Amz-Signature=***"));
         assertTrue(sanitized.contains("X-Amz-Security-Token=***"));
         assertTrue(sanitized.contains("sig=***"));
+    }
+
+    @Test
+    void doesNotOverRedactParserDiagnostics() {
+        String jsonDiag = "Unexpected token: START_OBJECT at line 3";
+        String sigDiag = "Invalid signature: bad header";
+        assertEquals(jsonDiag, ErrorSanitizer.sanitizeMessage(jsonDiag));
+        assertEquals(sigDiag, ErrorSanitizer.sanitizeMessage(sigDiag));
     }
 
     @Test
@@ -67,7 +76,7 @@ class ErrorSanitizerTest {
         assertFalse(sanitized.contains("\u0007"));
         assertTrue(sanitized.contains("Invalid token"));
 
-        String huge = "x".repeat(1000);
+        String huge = "x".repeat(ErrorSanitizer.DEFAULT_MAX_MESSAGE_LENGTH + 500);
         String truncated = ErrorSanitizer.sanitizeMessage(huge);
         assertTrue(truncated.length() <= ErrorSanitizer.DEFAULT_MAX_MESSAGE_LENGTH);
         assertTrue(truncated.endsWith("... [truncated]"));

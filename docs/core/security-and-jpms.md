@@ -30,9 +30,10 @@ try (ObjectInputStream ois = SerializationSecurity.createObjectInputStream(input
 
 `SerializationSecurity.createFilter()` enforces:
 
-- Strict class allowlisting (only CupOfTea value types and standard JDK immutable/collection value types).
+- Strict class allowlisting (only CupOfTea value types, standard JDK immutable/collection value types, and the `java.time.*` package prefix including `java.time.Ser`).
 - Bounded object graph depth (`16`), reference count (`100_000`), and array length (`10_000_000`).
 - Explicit rejection of live views (`ILoc`, `Loc`, `ColumnRef`, `StringAccessor`, `TemporalAccessor`) and arbitrary third-party gadget classes.
+- Note: `ObjectColumnVector` instances containing custom user-defined element types outside the allowlist are rejected by default; compose a custom `ObjectInputFilter` via `SerializationSecurity.createObjectInputStream(in, customFilter)` if custom element types must be deserialized.
 
 ---
 
@@ -83,4 +84,4 @@ Several transitive dependencies in format modules are also not yet fully modular
 2. **Target `1.0.0` (SemVer MAJOR)**:
    - Eliminate all 7 split packages by moving format-specific importers, exporters, and configurations under module-owned root packages (e.g., `com.cupoftea.csv.*`, `com.cupoftea.json.*`, `com.cupoftea.sql.*`, `com.cupoftea.plot.vega.*`).
    - Add `module-info.java` to every module with explicit `exports` for public APIs only, encapsulating internal packages (such as `com.cupoftea.csv.fast`, `com.cupoftea.xml.lazy`, and internal helpers).
-   - Declare JPMS `uses` / `provides` directives mirroring existing `META-INF/services` SPIs (`FormatReader`, `FormatWriter`, `FormatScanner`, `FormatConcatenator`, `StorageFileSystem`, `PlotRenderer`).
+   - Declare JPMS `uses` / `provides` directives mirroring existing `META-INF/services` SPIs (`FormatReader`, `FormatWriter`, `StreamingFormatWriter`, `FormatScanner`, `FormatConcatenator`, `StorageFileSystem`, `PlotProvider`).

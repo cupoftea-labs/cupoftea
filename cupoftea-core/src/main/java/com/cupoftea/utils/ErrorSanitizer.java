@@ -17,7 +17,7 @@ public final class ErrorSanitizer {
     /**
      * Default maximum length for sanitized error messages.
      */
-    public static final int DEFAULT_MAX_MESSAGE_LENGTH = 512;
+    public static final int DEFAULT_MAX_MESSAGE_LENGTH = 1024;
 
     private static final String REDACTED = "***";
     private static final String TRUNCATED_SUFFIX = " ... [truncated]";
@@ -32,22 +32,28 @@ public final class ErrorSanitizer {
             Pattern.compile("(?i)\\b(Bearer|Basic)\\s+[A-Za-z0-9._~+/=-]+");
 
     private static final Pattern QUOTED_SECRET_KV = Pattern.compile(
-            "(?i)(?<![A-Za-z0-9_])(password|passwd|pwd|secret|token|apikey|api_key|api-key|"
+            "(?i)(?<![A-Za-z0-9_])(password|passwd|pwd|secret|apikey|api_key|api-key|"
                     + "access_key|accesskey|secret_key|secretkey|private_key|privatekey|"
-                    + "passphrase|credential|credentials|authorization|sig|signature|sas|"
-                    + "x-amz-signature|x-amz-security-token|x-amz-credential)"
+                    + "passphrase|credential|credentials|authorization|access_token|refresh_token|id_token|"
+                    + "x-amz-signature|x-amz-security-token|x-amz-credential|x-goog-signature|x-goog-credential)"
                     + "(\\s*[=:]\\s*)(?:\"[^\"]*\"|'[^']*')");
 
     private static final Pattern UNQUOTED_SECRET_KV = Pattern.compile(
-            "(?i)(?<![A-Za-z0-9_])(password|passwd|pwd|secret|token|apikey|api_key|api-key|"
+            "(?i)(?<![A-Za-z0-9_])(password|passwd|pwd|secret|apikey|api_key|api-key|"
                     + "access_key|accesskey|secret_key|secretkey|private_key|privatekey|"
-                    + "passphrase|credential|credentials|authorization|sig|signature|sas|"
-                    + "x-amz-signature|x-amz-security-token|x-amz-credential)"
+                    + "passphrase|credential|credentials|authorization|access_token|refresh_token|id_token|"
+                    + "x-amz-signature|x-amz-security-token|x-amz-credential|x-goog-signature|x-goog-credential)"
                     + "(\\s*[=:]\\s*)(?!(?:Bearer|Basic)\\b)([^;&,\\s\"'\\)\\]]+)");
+
+    private static final Pattern QUOTED_EQUALS_ONLY_SECRET_KV = Pattern.compile(
+            "(?i)(?<![A-Za-z0-9_])(token|sig|signature|sas)(\\s*=\\s*)(?:\"[^\"]*\"|'[^']*')");
+
+    private static final Pattern UNQUOTED_EQUALS_ONLY_SECRET_KV = Pattern.compile(
+            "(?i)(?<![A-Za-z0-9_])(token|sig|signature|sas)(\\s*=\\s*)([^;&,\\s\"'\\)\\]]+)");
 
     private static final Pattern SENSITIVE_QUERY_KEY = Pattern.compile(
             "(?i)^(password|passwd|pwd|secret|token|access_token|id_token|refresh_token|"
-                    + "apikey|api_key|api-key|key|access_key|accesskey|secret_key|secretkey|"
+                    + "apikey|api_key|api-key|access_key|accesskey|secret_key|secretkey|"
                     + "private_key|privatekey|passphrase|credential|credentials|auth|authorization|"
                     + "sig|signature|sas|googleaccessid|x-amz-signature|x-amz-security-token|"
                     + "x-amz-credential|x-goog-signature|x-goog-credential)$");
@@ -82,6 +88,8 @@ public final class ErrorSanitizer {
         sanitized = AUTH_SCHEME_TOKEN.matcher(sanitized).replaceAll("$1 " + REDACTED);
         sanitized = QUOTED_SECRET_KV.matcher(sanitized).replaceAll("$1$2" + REDACTED);
         sanitized = UNQUOTED_SECRET_KV.matcher(sanitized).replaceAll("$1$2" + REDACTED);
+        sanitized = QUOTED_EQUALS_ONLY_SECRET_KV.matcher(sanitized).replaceAll("$1$2" + REDACTED);
+        sanitized = UNQUOTED_EQUALS_ONLY_SECRET_KV.matcher(sanitized).replaceAll("$1$2" + REDACTED);
         sanitized = stripControlChars(sanitized);
 
         if (maxLength > 0 && sanitized.length() > maxLength) {

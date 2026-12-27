@@ -8,7 +8,9 @@ import com.cupoftea.spi.ReadOptions;
 import com.cupoftea.table.interfaces.IDataFrame;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JsonSecurityHardeningTest {
 
@@ -37,5 +39,18 @@ class JsonSecurityHardeningTest {
         JsonFormatReader reader = new JsonFormatReader();
         IDataFrame df = reader.read(ReadOptions.builder().text(json).build());
         assertEquals(1, df.size());
+    }
+
+    @Test
+    void malformedJsonErrorsSanitizeControlCharsWithoutOverRedactingDiagnostics() {
+        String malformed = "[{\"id\": \r\n INVALID_TOKEN}]";
+        JsonFormatReader reader = new JsonFormatReader();
+        ImportException ex = assertThrows(
+                ImportException.class,
+                () -> reader.read(ReadOptions.builder().text(malformed).build())
+        );
+        assertFalse(ex.getMessage().contains("\r"));
+        assertFalse(ex.getMessage().contains("\n"));
+        assertTrue(ex.getMessage().contains("Failed to read JSON:"));
     }
 }

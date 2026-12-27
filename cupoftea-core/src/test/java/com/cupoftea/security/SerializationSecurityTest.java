@@ -3,11 +3,13 @@ package com.cupoftea.security;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InvalidClassException;
+import java.io.InvalidObjectException;
 import java.io.NotSerializableException;
 import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 
@@ -138,5 +140,34 @@ class SerializationSecurityTest {
                 new ByteArrayInputStream(bytes), tinyArrayFilter)) {
             assertThrows(InvalidClassException.class, ois::readObject);
         }
+    }
+
+    @Test
+    void readObjectRejectsCorruptedInvariants() throws Exception {
+        Categorical corruptedCat = Categorical.of("ok");
+        setField(corruptedCat, Categorical.class, "value", null);
+        byte[] catBytes = serialize(corruptedCat);
+        assertThrows(InvalidObjectException.class, () -> deserializeSafe(catBytes));
+
+        Schema corruptedSchema = Schema.of("id", Schema.INT);
+        setField(corruptedSchema, Schema.class, "columns", null);
+        byte[] schemaBytes = serialize(corruptedSchema);
+        assertThrows(InvalidObjectException.class, () -> deserializeSafe(schemaBytes));
+
+        IntColumnVector corruptedVec = new IntColumnVector("id", 4, true);
+        setField(corruptedVec, com.cupoftea.table.vector.ColumnVector.class, "size", -5);
+        byte[] vecBytes = serialize(corruptedVec);
+        assertThrows(InvalidObjectException.class, () -> deserializeSafe(vecBytes));
+
+        Row corruptedRow = new Row();
+        setField(corruptedRow, Row.class, "columnOrder", null);
+        byte[] rowBytes = serialize(corruptedRow);
+        assertThrows(InvalidObjectException.class, () -> deserializeSafe(rowBytes));
+    }
+
+    private static void setField(Object target, Class<?> owner, String fieldName, Object value) throws Exception {
+        Field f = owner.getDeclaredField(fieldName);
+        f.setAccessible(true);
+        f.set(target, value);
     }
 }

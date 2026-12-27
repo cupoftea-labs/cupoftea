@@ -16,6 +16,13 @@ import java.util.Set;
  * serialize CupOfTea value objects over untrusted or persistent channels should wrap their
  * {@link InputStream} via {@link #createObjectInputStream(InputStream)} or install
  * {@link #createFilter()} on their {@link ObjectInputStream} to block deserialization gadget chains.
+ * <p>
+ * <strong>Allowlist scope:</strong> The default filter allows CupOfTea value types, standard JDK
+ * primitive/wrapper/collection types, and the {@code java.time.*} package prefix (including
+ * {@code java.time.Ser}). {@code ObjectColumnVector} instances holding custom user-defined element
+ * types outside this allowlist are rejected by default; callers that intentionally serialize custom
+ * element types should compose a custom {@link ObjectInputFilter} using
+ * {@link #createObjectInputStream(InputStream, ObjectInputFilter)}.
  */
 public final class SerializationSecurity {
 
