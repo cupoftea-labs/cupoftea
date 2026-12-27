@@ -46,5 +46,8 @@ jobs:
         distribution: 'temurin'
         cache: maven
 
+    - name: Verify Reproducible Builds plan
+      run: mvn -B artifact:check-buildplan --file pom.xml
+
     - name: Build with Maven
       run: mvn -B verify --file pom.xml

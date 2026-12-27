@@ -6,7 +6,7 @@
 
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-parent</artifactId>
-    <version>0.38.5</version>
+    <version>0.38.6</version>
     <packaging>pom</packaging>
 
     <name>CupOfTea Parent</name>
@@ -63,6 +63,7 @@
         <maven.compiler.target>17</maven.compiler.target>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.build.outputTimestamp>2026-12-27T23:30:16Z</project.build.outputTimestamp>
 
         <cupoftea.version>${project.version}</cupoftea.version>
         <lombok.version>1.18.48</lombok.version>
@@ -79,7 +80,7 @@
         <jsoup.version>1.23.2</jsoup.version>
         <snakeyaml.version>2.4</snakeyaml.version>
         <commons-io.version>2.22.0</commons-io.version>
-        <commons-compress.version>1.27.1</commons-compress.version>
+        <commons-compress.version>1.28.0</commons-compress.version>
         <org.json.version>20260719</org.json.version>
         <arrow.version>18.2.0</arrow.version>
         <jmh.version>1.37</jmh.version>
@@ -88,6 +89,8 @@
         <findsecbugs.version>1.14.0</findsecbugs.version>
         <jazzer.version>0.30.0</jazzer.version>
         <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
+        <maven-enforcer-plugin.version>3.8.0</maven-enforcer-plugin.version>
+        <maven-artifact-plugin.version>3.7.0</maven-artifact-plugin.version>
         <!-- Overridden only in parser modules that include jazzer-junit tests. -->
         <surefire.jazzer.argLine></surefire.jazzer.argLine>
     </properties>
@@ -204,6 +207,12 @@
                 <groupId>com.opencsv</groupId>
                 <artifactId>opencsv</artifactId>
                 <version>${opencsv.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>commons-collections</groupId>
+                        <artifactId>commons-collections</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
 
             <!-- JSON / Jackson -->
@@ -255,6 +264,55 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-compress</artifactId>
                 <version>${commons-compress.version}</version>
+            </dependency>
+
+            <!-- Transitive Dependency Alignment (Enforcer Upper Bounds) -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-lang3</artifactId>
+                <version>3.18.0</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-text</artifactId>
+                <version>1.13.0</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-codec</groupId>
+                <artifactId>commons-codec</artifactId>
+                <version>1.20.0</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-logging</groupId>
+                <artifactId>commons-logging</artifactId>
+                <version>1.3.4</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>30.0-jre</version>
+            </dependency>
+            <dependency>
+                <groupId>org.xerial.snappy</groupId>
+                <artifactId>snappy-java</artifactId>
+                <version>1.1.10.7</version>
+            </dependency>
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-api</artifactId>
+                <version>2.0.16</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-collections4</artifactId>
+                <version>4.5.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.netty</groupId>
+                <artifactId>netty-bom</artifactId>
+                <version>4.1.117.Final</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
 
             <!-- Parquet & Hadoop -->
@@ -475,6 +533,42 @@
                     </executions>
                 </plugin>
                 <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-artifact-plugin</artifactId>
+                    <version>${maven-artifact-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-enforcer-plugin</artifactId>
+                    <version>${maven-enforcer-plugin.version}</version>
+                    <executions>
+                        <execution>
+                            <id>enforce-dependencies</id>
+                            <phase>validate</phase>
+                            <goals>
+                                <goal>enforce</goal>
+                            </goals>
+                            <configuration>
+                                <rules>
+                                    <requireUpperBoundDeps/>
+                                    <bannedDependencies>
+                                        <searchTransitive>true</searchTransitive>
+                                        <excludes>
+                                            <exclude>log4j:log4j</exclude>
+                                            <exclude>org.apache.logging.log4j:log4j-core:(,2.17.1)</exclude>
+                                            <exclude>org.apache.logging.log4j:log4j-api:(,2.17.1)</exclude>
+                                            <exclude>org.yaml:snakeyaml:(,2.0)</exclude>
+                                            <!-- commons-collections < 3.2.2 is vulnerable to CVE-2015-7501/CVE-2015-6420; 3.2.2 is required at runtime by hadoop-common -->
+                                            <exclude>commons-collections:commons-collections:(,3.2.2)</exclude>
+                                            <exclude>com.fasterxml.jackson.core:jackson-databind:(,2.15.0)</exclude>
+                                        </excludes>
+                                    </bannedDependencies>
+                                </rules>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+                <plugin>
                     <groupId>org.sonatype.central</groupId>
                     <artifactId>central-publishing-maven-plugin</artifactId>
                     <version>0.12.0</version>
@@ -488,6 +582,10 @@
             </plugins>
         </pluginManagement>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>

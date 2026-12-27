@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Maven Reproducible Builds and `maven-enforcer-plugin` dependency governance ([#354](https://github.com/cupoftea-labs/cupoftea/issues/354)):
+  - Configured `<project.build.outputTimestamp>` and `maven-artifact-plugin` (`3.7.0`) in the root `pom.xml` to guarantee bit-for-bit reproducible JAR, sources, and Javadoc artifacts, and added `mvn -B artifact:check-buildplan` verification to `.github/workflows/maven.yaml`.
+  - Configured `maven-enforcer-plugin` (`3.8.0`) during `validate` with `requireUpperBoundDeps` (catching transitive version conflicts/downgrades early) and `bannedDependencies` (`searchTransitive=true`) blocking `log4j:log4j`, vulnerable `log4j-core`/`log4j-api` (`< 2.17.1`), `snakeyaml < 2.0`, vulnerable `commons-collections:commons-collections < 3.2.2`, and legacy `jackson-databind < 2.15.0`.
+  - Excluded unused transitive `commons-collections:commons-collections` from `opencsv`, upgraded `commons-compress` to `1.28.0`, and aligned transitive upper-bound versions (`commons-lang3`, `commons-text`, `commons-codec`, `commons-logging`, `commons-collections4`, `guava`, `snappy-java`, `slf4j-api`, and `io.netty:netty-bom`) in root `<dependencyManagement>`.
+
 - Supply-chain hardening with CycloneDX SBOMs, SLSA build provenance, and SHA-pinned GitHub Actions ([#351](https://github.com/cupoftea-labs/cupoftea/issues/351)):
   - Configured `cyclonedx-maven-plugin` (`2.9.3`, CycloneDX 1.6) in the root `pom.xml` (`makeAggregateBom`, skipped in `cupoftea-benchmark`) to generate `bom.json` and `bom.xml` during `package` and attach versioned `cupoftea-<version>-sbom.cdx.json` and `.cdx.xml` artifacts to GitHub Releases.
   - Added `actions/attest-build-provenance` (`v4.2.2`, SHA-pinned) to `.github/workflows/release.yml` with job-scoped `id-token: write` and `attestations: write` permissions to generate SLSA build provenance attestations for all published `.jar` and CycloneDX SBOM artifacts.
