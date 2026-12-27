@@ -33,6 +33,11 @@ jobs:
       pull-requests: write
 
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Resolve PR metadata
         id: pr
         env:
@@ -57,8 +62,14 @@ jobs:
             exit 1
           fi
 
+          HEAD_REPO="$HEAD_REPO_OWNER/$HEAD_REPO_NAME"
+          if [ "$HEAD_REPO" != "${{ github.repository }}" ]; then
+            echo "::error::PR #$PR_NUMBER head repository '$HEAD_REPO' does not match '${{ github.repository }}'; refusing to run on fork code."
+            exit 1
+          fi
+
           echo "head_ref=$HEAD_REF" >> "$GITHUB_OUTPUT"
-          echo "head_repo=$HEAD_REPO_OWNER/$HEAD_REPO_NAME" >> "$GITHUB_OUTPUT"
+          echo "head_repo=$HEAD_REPO" >> "$GITHUB_OUTPUT"
           echo "base_ref=$BASE_REF" >> "$GITHUB_OUTPUT"
 
       - name: Checkout PR branch
