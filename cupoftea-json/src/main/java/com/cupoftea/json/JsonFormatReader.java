@@ -19,6 +19,8 @@ import java.util.Set;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.core.StreamReadConstraints;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.ImportException;
 import com.cupoftea.spi.FormatReader;
@@ -42,7 +44,25 @@ import com.cupoftea.table.vector.StringColumnVector;
  */
 public class JsonFormatReader implements FormatReader {
 
-    private final JsonFactory jsonFactory = new JsonFactory();
+    public static final int DEFAULT_MAX_NESTING_DEPTH = 100;
+    public static final int DEFAULT_MAX_STRING_LENGTH = 20_000_000;
+    public static final int DEFAULT_MAX_NUMBER_LENGTH = 1_000;
+    public static final int DEFAULT_MAX_NAME_LENGTH = 50_000;
+
+    static final StreamReadConstraints DEFAULT_READ_CONSTRAINTS = StreamReadConstraints.builder()
+            .maxNestingDepth(DEFAULT_MAX_NESTING_DEPTH)
+            .maxStringLength(DEFAULT_MAX_STRING_LENGTH)
+            .maxNumberLength(DEFAULT_MAX_NUMBER_LENGTH)
+            .maxNameLength(DEFAULT_MAX_NAME_LENGTH)
+            .build();
+
+    private static final JsonFactory SHARED_JSON_FACTORY = JsonFactory.builder()
+            .streamReadConstraints(DEFAULT_READ_CONSTRAINTS)
+            .build();
+
+    private static final ObjectMapper SHARED_OBJECT_MAPPER = new ObjectMapper(SHARED_JSON_FACTORY);
+
+    private final JsonFactory jsonFactory = SHARED_JSON_FACTORY;
 
     @Override
     public String format() {
@@ -445,8 +465,7 @@ public class JsonFormatReader implements FormatReader {
         } else if (vec instanceof StringColumnVector scv) {
             if (token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY) {
                 // If nested structure, capture raw JSON text
-                com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
-                scv.appendString(om.readTree(parser).toString());
+                scv.appendString(SHARED_OBJECT_MAPPER.readTree(parser).toString());
             } else {
                 scv.appendString(parser.getText());
             }
@@ -462,8 +481,7 @@ public class JsonFormatReader implements FormatReader {
                 vec.appendObject(Instant.parse(parser.getText().trim()));
             } else {
                 if (token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY) {
-                    com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
-                    vec.appendObject(om.readTree(parser).toString());
+                    vec.appendObject(SHARED_OBJECT_MAPPER.readTree(parser).toString());
                 } else {
                     vec.appendObject(parser.getText());
                 }

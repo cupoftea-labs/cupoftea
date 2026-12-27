@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import com.cupoftea.exceptions.ImportException;
 import com.cupoftea.table.Column;
@@ -314,7 +315,7 @@ public final class SqlTypeMapping {
     }
 
     public static String toSqlColumnDefinition(Column column) {
-        String colName = escapeIdentifier(column.columnName());
+        String colName = formatColumnIdentifier(column.columnName());
         String sqlType = toSqlType(column.columnType());
         String nullable = column.nullable() ? "" : " NOT NULL";
         return colName + " " + sqlType + nullable;
@@ -356,6 +357,177 @@ public final class SqlTypeMapping {
             return "";
         }
         return identifier.replace("\"", "\"\"");
+    }
+
+    private static final Set<String> RESERVED_SQL_KEYWORDS = Set.of(
+            "ALL", "ALTER", "AND", "AS", "BY", "CASE", "CHECK", "CONSTRAINT", "CREATE",
+            "DEFAULT", "DELETE", "DISTINCT", "DROP", "ELSE", "END", "FALSE", "FOREIGN",
+            "FROM", "GROUP", "HAVING", "IN", "INDEX", "INSERT", "INTO", "IS", "JOIN",
+            "KEY", "LIMIT", "NOT", "NULL", "OFFSET", "ON", "OR", "ORDER", "PRIMARY",
+            "SELECT", "SET", "TABLE", "THEN", "TRUE", "UNION", "UPDATE", "USER",
+            "VALUE", "VALUES", "WHEN", "WHERE"
+    );
+
+    /**
+     * Safely formats a SQL column identifier for use in DDL/DML statements.
+     * Simple unquoted, non-reserved identifiers (Unicode letters, digits, {@code _}, {@code $})
+     * are returned as-is to preserve database case-folding semantics; any identifier containing
+     * whitespace, special characters, punctuation, or reserved SQL keywords is wrapped in ANSI
+     * double quotes with internal quotes escaped so it cannot break out of the identifier token
+     * or cause syntax errors.
+     *
+     * @param columnName raw column name
+     * @return safe SQL column identifier
+     * @throws IllegalArgumentException if {@code columnName} is null, blank, or contains a NUL byte
+     */
+    public static String formatColumnIdentifier(String columnName) {
+        if (columnName == null || columnName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Column name cannot be null or empty");
+        }
+        if (columnName.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException("Unsafe SQL column identifier: contains NUL character");
+        }
+        if (isSimpleUnquotedColumnIdentifier(columnName)
+                && !RESERVED_SQL_KEYWORDS.contains(columnName.toUpperCase(Locale.ROOT))) {
+            return columnName;
+        }
+        return "\"" + escapeIdentifier(columnName) + "\"";
+    }
+
+    private static boolean isSimpleUnquotedColumnIdentifier(String name) {
+        if (name.isEmpty()) {
+            return false;
+        }
+        char first = name.charAt(0);
+        if (!Character.isLetter(first) && first != '_') {
+            return false;
+        }
+        for (int i = 1; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (!Character.isLetterOrDigit(c) && c != '_' && c != '$') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Validates a SQL table identifier (optionally schema- or catalog-qualified, e.g.
+     * {@code users}, {@code public.users}, {@code tabela_ção}, {@code #temp},
+     * {@code "my_table"}, {@code `my_table`}, or {@code [dbo].[my_table]}) to prevent SQL injection
+     * when table names are interpolated into DDL/DML statements.
+     *
+     * @param tableName raw table name supplied by caller
+     * @return trimmed validated table identifier
+     * @throws IllegalArgumentException if {@code tableName} is blank or contains unsafe characters
+     */
+    public static String validateTableIdentifier(String tableName) {
+        if (tableName == null || tableName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Table name cannot be null or empty");
+        }
+        String trimmed = tableName.trim();
+        int len = trimmed.length();
+        int i = 0;
+        while (i < len) {
+            char c = trimmed.charAt(i);
+            if (c == '"' || c == '`') {
+                i = consumeDelimitedSegment(trimmed, i, c, c);
+            } else if (c == '[') {
+                i = consumeDelimitedSegment(trimmed, i, '[', ']');
+            } else if (isValidUnquotedTableStart(c)) {
+                i++;
+                while (i < len && isValidUnquotedTablePart(trimmed.charAt(i))) {
+                    i++;
+                }
+            } else {
+                throw new IllegalArgumentException("Unsafe SQL table identifier: " + trimmed);
+            }
+
+            if (i < len) {
+                if (trimmed.charAt(i) != '.') {
+                    throw new IllegalArgumentException("Unsafe SQL table identifier: " + trimmed);
+                }
+                i++;
+                if (i >= len) {
+                    throw new IllegalArgumentException("Unsafe SQL table identifier: trailing dot in " + trimmed);
+                }
+            }
+        }
+        return trimmed;
+    }
+
+    private static int consumeDelimitedSegment(String s, int startIdx, char openDelim, char closeDelim) {
+        int len = s.length();
+        int i = startIdx + 1;
+        int contentStart = i;
+        boolean closed = false;
+        while (i < len) {
+            char qc = s.charAt(i);
+            if (qc == '\0' || qc == ';' || qc == '\r' || qc == '\n') {
+                throw new IllegalArgumentException("Unsafe SQL table identifier: contains forbidden character");
+            }
+            if ((qc == '-' && i + 1 < len && s.charAt(i + 1) == '-')
+                    || (qc == '/' && i + 1 < len && s.charAt(i + 1) == '*')) {
+                throw new IllegalArgumentException("Unsafe SQL table identifier: contains SQL comment sequence");
+            }
+            if (qc == closeDelim) {
+                if (i + 1 < len && s.charAt(i + 1) == closeDelim) {
+                    i += 2;
+                    continue;
+                }
+                closed = true;
+                i++;
+                break;
+            }
+            i++;
+        }
+        if (!closed || i - 1 == contentStart) {
+            throw new IllegalArgumentException("Invalid quoted SQL table identifier: " + s);
+        }
+        return i;
+    }
+
+    /**
+     * Removes outer SQL identifier delimiters ({@code "..."}, {@code `...`}, or {@code [...]})
+     * and unescapes doubled closing delimiters for use with JDBC {@code DatabaseMetaData} lookups.
+     */
+    public static String unquoteIdentifierSegment(String segment) {
+        if (segment == null || segment.length() < 2) {
+            return segment;
+        }
+        char first = segment.charAt(0);
+        char last = segment.charAt(segment.length() - 1);
+        if ((first == '"' && last == '"') || (first == '`' && last == '`')) {
+            String inner = segment.substring(1, segment.length() - 1);
+            String delim = String.valueOf(first);
+            return inner.replace(delim + delim, delim);
+        }
+        if (first == '[' && last == ']') {
+            return segment.substring(1, segment.length() - 1).replace("]]", "]");
+        }
+        return segment;
+    }
+
+    private static boolean isValidUnquotedTableStart(char c) {
+        return Character.isLetter(c) || c == '_' || c == '#';
+    }
+
+    private static boolean isValidUnquotedTablePart(char c) {
+        return Character.isLetterOrDigit(c) || c == '_' || c == '$' || c == '#';
+    }
+
+    /**
+     * Redacts potential credentials or connection secrets (such as {@code password=...},
+     * {@code pwd=...}, {@code secret=...}, {@code token=...}, or {@code ://user:pass@})
+     * from JDBC exception messages before propagating them in CupOfTea exceptions.
+     */
+    public static String sanitizeSqlErrorMessage(String message) {
+        if (message == null || message.isEmpty()) {
+            return "";
+        }
+        String sanitized = message.replaceAll("(?i)(://[^\\s/@:]+:)[^\\s/@]+@", "$1***@");
+        sanitized = sanitized.replaceAll("(?i)(password|passwd|pwd|secret|token)(\\s*[=:]\\s*)([^;&,\\s\"']+)", "$1$2***");
+        return sanitized;
     }
 
     /**

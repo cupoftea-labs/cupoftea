@@ -63,7 +63,15 @@ public class SqlExporter implements ISqlExporter {
             throw new ExportException("Cannot export empty DataFrame with no columns");
         }
 
-        String safeTableName = tableName.trim();
+        final String safeTableName;
+        try {
+            safeTableName = SqlTypeMapping.validateTableIdentifier(tableName);
+            for (Column col : columns) {
+                SqlTypeMapping.formatColumnIdentifier(col.columnName());
+            }
+        } catch (IllegalArgumentException e) {
+            throw new ExportException(e.getMessage(), e);
+        }
         boolean originalAutoCommit = true;
 
         try {
@@ -106,7 +114,7 @@ public class SqlExporter implements ISqlExporter {
                     // Suppress rollback exception to preserve primary cause
                 }
             }
-            throw new ExportException("Failed to export DataFrame to SQL table: " + e.getMessage(), e);
+            throw new ExportException("Failed to export DataFrame to SQL table: " + SqlTypeMapping.sanitizeSqlErrorMessage(e.getMessage()), e);
         } finally {
             if (config.isUseTransaction()) {
                 try {
@@ -130,7 +138,7 @@ public class SqlExporter implements ISqlExporter {
         try (Connection conn = dataSource.getConnection()) {
             exportToTable(conn, tableName, config);
         } catch (SQLException e) {
-            throw new ExportException("Failed to get connection from DataSource: " + e.getMessage(), e);
+            throw new ExportException("Failed to get connection from DataSource: " + SqlTypeMapping.sanitizeSqlErrorMessage(e.getMessage()), e);
         }
     }
 
@@ -142,8 +150,10 @@ public class SqlExporter implements ISqlExporter {
 
         if (tableName.contains(".")) {
             String[] parts = tableName.split("\\.", 2);
-            schema = parts[0];
-            actualTable = parts[1];
+            schema = SqlTypeMapping.unquoteIdentifierSegment(parts[0]);
+            actualTable = SqlTypeMapping.unquoteIdentifierSegment(parts[1]);
+        } else {
+            actualTable = SqlTypeMapping.unquoteIdentifierSegment(tableName);
         }
 
         try (ResultSet rs = meta.getTables(catalog, schema, actualTable, null)) {
@@ -188,7 +198,7 @@ public class SqlExporter implements ISqlExporter {
             if (i > 0) {
                 sql.append(", ");
             }
-            sql.append(SqlTypeMapping.escapeIdentifier(columns.get(i).columnName()));
+            sql.append(SqlTypeMapping.formatColumnIdentifier(columns.get(i).columnName()));
         }
         sql.append(") VALUES (");
         for (int i = 0; i < colCount; i++) {

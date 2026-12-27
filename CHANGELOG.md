@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in spreadsheet formula injection (CWE-1236) mitigation (`setSanitizeFormulas(true)`) in `CSVExporterConfiguration` (prefixing formula-triggering headers/string cells with `'`) and `ExcelExporterConfiguration` (marking formula-triggering headers/string cells with Apache POI `quotePrefixed` styling without altering cell values), while leaving numeric columns untouched and defaulting to `false` for backward compatibility ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
+- Configurable Apache POI `ZipSecureFile` decompression bounds (`setMinInflateRatio`, `setMaxEntrySize`, defaulting to Apache POI's `0.01` and `~4 GiB` without mutating global JVM state unless explicitly overridden) in `ExcelImporterConfiguration` to defend against zip-bomb / resource-exhaustion attacks ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
+
 ### Fixed
 
 - Quoted Mermaid flowchart node labels containing brackets (`[]`) and parentheses (`()`) in [docs/index.md](docs/index.md) and [docs/formats/overview.md](docs/formats/overview.md) to fix Mermaid 11 syntax errors on the documentation site.
+- Hardened format parsers and SQL/JSON/Excel I/O against untrusted-input vulnerabilities ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)):
+  - **XXE Prevention (`cupoftea-excel`, `cupoftea-xml`)**: Added internal `ExcelImporter.createSecureSaxParserFactory()` disabling DTDs, external entities, and XInclude in both `ExcelImporter` and `ExcelLazySource`; explicitly disabled `ACCESS_EXTERNAL_DTD` and `ACCESS_EXTERNAL_SCHEMA` in `XmlFormatReader` and `XmlLazySource`.
+  - **SQL Injection & Error Hygiene (`cupoftea-sql`)**: Added `SqlTypeMapping.validateTableIdentifier(String)` (supporting Unicode, `#temp`, `"..."`, `` `...` ``, and `[...]` while rejecting injection delimiters/comments), `SqlTypeMapping.formatColumnIdentifier(String)` (safely quoting reserved keywords, whitespace, and non-simple column identifiers in `CREATE TABLE` / `INSERT INTO`), proper unquoting in `SqlExporter.checkTableExists`, and `SqlTypeMapping.sanitizeSqlErrorMessage(String)` to redact embedded credentials from JDBC exception messages.
 
 ### Changed
 
+- Hardened SnakeYAML in `YamlImporter` (`cupoftea-yaml`) with explicit `SafeConstructor` and `LoaderOptions` (`allowDuplicateKeys = false`, `maxAliasesForCollections = 50`, `nestingDepthLimit = 50`), rejecting duplicate YAML keys and excessive alias expansion ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
+- Configured explicit Jackson `StreamReadConstraints` (`maxNestingDepth = 100` narrowed from Jackson's `1000` default, `maxStringLength = 20_000_000`, `maxNumberLength = 1_000`, `maxNameLength = 50_000`) with a shared `ObjectMapper` in `JsonFormatReader` and `JsonLazySource` (`cupoftea-json`) ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
 - Adopted `## [Unreleased]` changelog workflow for `develop` PRs, consolidating entries only during release preparation (`develop -> master`).
 - Added automated scripts for Maven SemVer bumps (`.github/scripts/bump-version.py`), release consolidation (`.github/scripts/prepare-release.py`), and dependency/action anti-downgrade verification (`.github/scripts/check-no-dependency-downgrade.py`).
 - Added `.github/workflows/dependabot-semver-bump.yml` (`/bump` command) and hardened `.github/workflows/release.yml` with idempotent release checks and orphan-tag cleanup.

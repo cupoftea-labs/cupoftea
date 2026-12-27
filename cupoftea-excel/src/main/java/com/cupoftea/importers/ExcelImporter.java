@@ -14,10 +14,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 
+import javax.xml.XMLConstants;
+import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParserFactory;
 
 import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.openxml4j.opc.PackageAccess;
+import org.apache.poi.openxml4j.util.ZipSecureFile;
+import org.jetbrains.annotations.ApiStatus;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.CellValue;
@@ -130,6 +134,7 @@ public class ExcelImporter implements IExcelImporter {
      * into columnar vectors without creating POI Row/Cell objects.
      */
     private void importXlsxStreaming(File file, ExcelImporterConfiguration config) {
+        applyZipLimits(config);
         try (OPCPackage pkg = OPCPackage.open(file, PackageAccess.READ)) {
             XSSFReader reader = new XSSFReader(pkg);
             ReadOnlySharedStringsTable strings = new ReadOnlySharedStringsTable(pkg);
@@ -384,8 +389,7 @@ public class ExcelImporter implements IExcelImporter {
 
         try {
             StreamingSheetHandler contentsHandler = new StreamingSheetHandler();
-            SAXParserFactory factory = SAXParserFactory.newInstance();
-            factory.setNamespaceAware(true);
+            SAXParserFactory factory = createSecureSaxParserFactory();
             XMLReader parser = factory.newSAXParser().getXMLReader();
             XSSFSheetXMLHandler xmlHandler = new XSSFSheetXMLHandler(
                     styles, null, strings, contentsHandler, new org.apache.poi.ss.usermodel.DataFormatter(), false
@@ -400,6 +404,41 @@ public class ExcelImporter implements IExcelImporter {
         } catch (Exception e) {
             throw new ImportException("Failed to parse sheet SAX XML: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Applies Apache POI {@link ZipSecureFile} decompression bounds only when explicitly overridden
+     * in {@code config}, avoiding unnecessary mutation of POI's global static JVM settings on default imports.
+     */
+    @ApiStatus.Internal
+    public static void applyZipLimits(ExcelImporterConfiguration config) {
+        if (config == null) {
+            return;
+        }
+        if (config.isMinInflateRatioConfigured()) {
+            ZipSecureFile.setMinInflateRatio(config.getMinInflateRatio());
+        }
+        if (config.isMaxEntrySizeConfigured()) {
+            ZipSecureFile.setMaxEntrySize(config.getMaxEntrySize());
+        }
+    }
+
+    /**
+     * Creates a hardened {@link SAXParserFactory} with DTDs, external entities, and XInclude disabled
+     * to prevent XXE (XML External Entity) and entity-expansion attacks when reading untrusted spreadsheets.
+     */
+    @ApiStatus.Internal
+    public static SAXParserFactory createSecureSaxParserFactory()
+            throws ParserConfigurationException, org.xml.sax.SAXException {
+        SAXParserFactory factory = SAXParserFactory.newInstance();
+        factory.setNamespaceAware(true);
+        factory.setXIncludeAware(false);
+        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        return factory;
     }
 
     private static String normalizeParsedString(String str, ExcelImporterConfiguration config) {
