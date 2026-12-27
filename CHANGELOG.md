@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configured Dependabot Maven updates to target `develop` (`.github/dependabot.yml`) and made `.github/workflows/dependabot-semver-bump.yml` self-contained so it works even on older PR branches that do not contain `.github/scripts/bump-version.py`.
 - Bumped test dependency `com.h2database:h2` to `2.6.260` in `cupoftea-sql` (from `2.5.252`) and `cupoftea-all` (from `2.3.232`).
 - Bumped `org.json:json` (`org.json.version`) from `20250107` to `20260719`.
+- Bumped Jackson (`jackson.version`) from `2.19.4` to `2.21.7`.
 
 ## [0.36.0] - 2026-12-03
 
