@@ -7,7 +7,9 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.ImportException;
@@ -55,7 +57,11 @@ public class YamlImporter implements IYamlImporter {
             throw new ImportException("YAML text cannot be null");
         }
         try {
-            Yaml yaml = new Yaml();
+            LoaderOptions loaderOptions = new LoaderOptions();
+            loaderOptions.setAllowDuplicateKeys(false);
+            loaderOptions.setMaxAliasesForCollections(50);
+            loaderOptions.setNestingDepthLimit(50);
+            Yaml yaml = new Yaml(new SafeConstructor(loaderOptions));
             Iterable<Object> list = yaml.loadAll(yamlText);
 
             for(var element: list){

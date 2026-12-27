@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.ImportException;
 import com.cupoftea.importers.configurations.JsonImporterConfiguration;
@@ -56,7 +57,10 @@ import com.cupoftea.table.vector.StringColumnVector;
  */
 public class JsonLazySource implements LazySource {
 
-    private static final JsonFactory JSON_FACTORY = new JsonFactory();
+    private static final JsonFactory JSON_FACTORY = JsonFactory.builder()
+            .streamReadConstraints(JsonFormatReader.DEFAULT_READ_CONSTRAINTS)
+            .build();
+    private static final ObjectMapper SHARED_OBJECT_MAPPER = new ObjectMapper(JSON_FACTORY);
     public static final int DEFAULT_SEGMENT_SIZE = 4 * 1024 * 1024; // 4 MB chunk
     public static final int MIN_SEGMENT_SIZE = 256 * 1024; // 256 KB
 
@@ -724,8 +728,7 @@ public class JsonLazySource implements LazySource {
             }
         } else if (vec instanceof StringColumnVector scv) {
             if (token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY) {
-                com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
-                scv.appendString(om.readTree(parser).toString());
+                scv.appendString(SHARED_OBJECT_MAPPER.readTree(parser).toString());
             } else {
                 scv.appendString(parser.getText());
             }
@@ -741,8 +744,7 @@ public class JsonLazySource implements LazySource {
                 vec.appendObject(Instant.parse(parser.getText().trim()));
             } else {
                 if (token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY) {
-                    com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
-                    vec.appendObject(om.readTree(parser).toString());
+                    vec.appendObject(SHARED_OBJECT_MAPPER.readTree(parser).toString());
                 } else {
                     vec.appendObject(parser.getText());
                 }

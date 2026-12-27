@@ -8,6 +8,7 @@ public class ExcelExporterConfiguration {
     private String sheetName = "Sheet1";
     private String dateFormat = "yyyy-mm-dd";
     private String dateTimeFormat = "yyyy-mm-dd hh:mm:ss";
+    private boolean sanitizeFormulas = false;
 
     public ExcelExporterConfiguration() {
     }
@@ -66,6 +67,32 @@ public class ExcelExporterConfiguration {
 
     public ExcelExporterConfiguration setDateTimeFormat(String dateTimeFormat) {
         this.dateTimeFormat = dateTimeFormat;
+        return this;
+    }
+
+    /**
+     * Returns whether Excel formula injection (CWE-1236) protection via {@code quotePrefix}
+     * cell styling is enabled.
+     *
+     * @return {@code true} if string cells starting with {@code =}, {@code +}, {@code -}, {@code @},
+     *         {@code \t}, or {@code \r} are styled with {@code quotePrefix=true} on export.
+     */
+    public boolean isSanitizeFormulas() {
+        return sanitizeFormulas;
+    }
+
+    /**
+     * Enables or disables opt-in mitigation for spreadsheet formula injection (CWE-1236).
+     * When enabled, exported string cells (and headers) starting with {@code =}, {@code +}, {@code -},
+     * {@code @}, {@code \t}, or {@code \r} are marked with Apache POI's {@code quotePrefix} cell style
+     * so spreadsheet applications treat them strictly as literal text without altering the cell value.
+     * Numeric columns are unaffected.
+     *
+     * @param sanitizeFormulas {@code true} to apply {@code quotePrefix} protection to formula-prefixed strings
+     * @return this configuration instance for chaining
+     */
+    public ExcelExporterConfiguration setSanitizeFormulas(boolean sanitizeFormulas) {
+        this.sanitizeFormulas = sanitizeFormulas;
         return this;
     }
 }

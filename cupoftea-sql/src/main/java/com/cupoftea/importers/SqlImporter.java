@@ -79,7 +79,7 @@ public class SqlImporter implements ISqlImporter {
                 target.setDataFrame(df);
             }
         } catch (SQLException e) {
-            throw new ImportException("Failed to import data from ResultSet: " + e.getMessage(), e);
+            throw new ImportException("Failed to import data from ResultSet: " + SqlTypeMapping.sanitizeSqlErrorMessage(e.getMessage()), e);
         }
     }
 
@@ -115,7 +115,7 @@ public class SqlImporter implements ISqlImporter {
                 importFromResultSet(rs, config);
             }
         } catch (SQLException e) {
-            throw new ImportException("Failed to execute SQL query: " + e.getMessage(), e);
+            throw new ImportException("Failed to execute SQL query: " + SqlTypeMapping.sanitizeSqlErrorMessage(e.getMessage()), e);
         }
     }
 
@@ -132,7 +132,7 @@ public class SqlImporter implements ISqlImporter {
         try (Connection conn = dataSource.getConnection()) {
             importFromQuery(conn, query, config);
         } catch (SQLException e) {
-            throw new ImportException("Failed to get connection from DataSource: " + e.getMessage(), e);
+            throw new ImportException("Failed to get connection from DataSource: " + SqlTypeMapping.sanitizeSqlErrorMessage(e.getMessage()), e);
         }
     }
 
@@ -143,10 +143,8 @@ public class SqlImporter implements ISqlImporter {
 
     @Override
     public void importFromTable(Connection conn, String tableName, SqlImporterConfiguration config) {
-        if (tableName == null || tableName.trim().isEmpty()) {
-            throw new ImportException("Table name cannot be null or empty");
-        }
-        String query = "SELECT * FROM " + tableName.trim();
+        String safeTable = validateTableName(tableName);
+        String query = "SELECT * FROM " + safeTable;
         importFromQuery(conn, query, config);
     }
 
@@ -157,10 +155,16 @@ public class SqlImporter implements ISqlImporter {
 
     @Override
     public void importFromTable(DataSource dataSource, String tableName, SqlImporterConfiguration config) {
-        if (tableName == null || tableName.trim().isEmpty()) {
-            throw new ImportException("Table name cannot be null or empty");
-        }
-        String query = "SELECT * FROM " + tableName.trim();
+        String safeTable = validateTableName(tableName);
+        String query = "SELECT * FROM " + safeTable;
         importFromQuery(dataSource, query, config);
+    }
+
+    private static String validateTableName(String tableName) {
+        try {
+            return SqlTypeMapping.validateTableIdentifier(tableName);
+        } catch (IllegalArgumentException e) {
+            throw new ImportException(e.getMessage(), e);
+        }
     }
 }

@@ -32,6 +32,7 @@ public class CSVExporterConfiguration {
     private String lineEndString = "\n";
     private String escapeString = "\\";
     private String stringNull = "null";
+    private boolean sanitizeFormulas = false;
 
     public String getDelimiter() {
         return delimiter;
@@ -110,6 +111,31 @@ public class CSVExporterConfiguration {
     public CSVExporterConfiguration setStringNull(String stringNull) {
         this.stringNull = stringNull;
 
+        return this;
+    }
+
+    /**
+     * Returns whether CSV formula injection (CWE-1236) neutralization is enabled.
+     *
+     * @return {@code true} if string values starting with {@code =}, {@code +}, {@code -}, {@code @},
+     *         {@code \t}, or {@code \r} are prefixed with a single quote ({@code '}) on export.
+     */
+    public boolean isSanitizeFormulas() {
+        return sanitizeFormulas;
+    }
+
+    /**
+     * Enables or disables opt-in mitigation for CSV/spreadsheet formula injection (CWE-1236).
+     * When enabled, exported string cells starting with {@code =}, {@code +}, {@code -}, {@code @},
+     * {@code \t}, or {@code \r} are prefixed with a single quote ({@code '}) so spreadsheet
+     * applications treat them as literal text instead of executable formulas. Numeric columns
+     * are unaffected.
+     *
+     * @param sanitizeFormulas {@code true} to neutralize formula prefixes on exported string cells
+     * @return this configuration instance for chaining
+     */
+    public CSVExporterConfiguration setSanitizeFormulas(boolean sanitizeFormulas) {
+        this.sanitizeFormulas = sanitizeFormulas;
         return this;
     }
 

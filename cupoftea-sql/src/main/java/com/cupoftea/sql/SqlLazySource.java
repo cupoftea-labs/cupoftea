@@ -126,7 +126,7 @@ public class SqlLazySource implements LazySource {
         } catch (SQLException e) {
             closeQuietly(stmt);
             closeQuietly(ownedConn);
-            throw new ImportException("Failed to execute SQL query for lazy scan: " + e.getMessage(), e);
+            throw new ImportException("Failed to execute SQL query for lazy scan: " + SqlTypeMapping.sanitizeSqlErrorMessage(e.getMessage()), e);
         }
     }
 
@@ -139,7 +139,7 @@ public class SqlLazySource implements LazySource {
                     SqlScanOptions scanOptions = SqlScanOptions.fromImporterConfiguration(config);
                     schema = SqlTypeMapping.resolveSchema(activeResultSet.getMetaData(), config.getSchema(), scanOptions);
                 } catch (SQLException e) {
-                    throw new ImportException("Failed to read ResultSet metadata: " + e.getMessage(), e);
+                    throw new ImportException("Failed to read ResultSet metadata: " + SqlTypeMapping.sanitizeSqlErrorMessage(e.getMessage()), e);
                 }
             }
         }

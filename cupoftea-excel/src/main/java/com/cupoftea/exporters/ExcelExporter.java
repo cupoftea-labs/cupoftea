@@ -92,13 +92,24 @@ public class ExcelExporter implements IExcelExporter {
             CellStyle dateTimeStyle = workbook.createCellStyle();
             dateTimeStyle.setDataFormat(createHelper.createDataFormat().getFormat(config.getDateTimeFormat()));
 
+            boolean sanitizeFormulas = config.isSanitizeFormulas();
+            CellStyle quotePrefixStyle = null;
+            if (sanitizeFormulas) {
+                quotePrefixStyle = workbook.createCellStyle();
+                quotePrefixStyle.setQuotePrefixed(true);
+            }
+
             int currentExcelRow = 0;
 
             if (config.isWriteHeader() && !headers.isEmpty()) {
                 Row headerRow = sheet.createRow(currentExcelRow++);
                 for (int c = 0; c < totalCols; c++) {
                     Cell cell = headerRow.createCell(c);
-                    cell.setCellValue(headers.get(c).columnName());
+                    String headerName = headers.get(c).columnName();
+                    cell.setCellValue(headerName);
+                    if (sanitizeFormulas && isFormulaPrefix(headerName)) {
+                        cell.setCellStyle(quotePrefixStyle);
+                    }
                 }
             }
 
@@ -125,7 +136,11 @@ public class ExcelExporter implements IExcelExporter {
                     } else if (vec instanceof BooleanColumnVector boolVec) {
                         cell.setCellValue(boolVec.getBoolean(r));
                     } else if (vec instanceof StringColumnVector strVec) {
-                        cell.setCellValue(strVec.getString(r));
+                        String val = strVec.getString(r);
+                        cell.setCellValue(val);
+                        if (sanitizeFormulas && isFormulaPrefix(val)) {
+                            cell.setCellStyle(quotePrefixStyle);
+                        }
                     } else {
                         Object val = vec.getObject(r);
                         if (val == null) {
@@ -149,7 +164,11 @@ public class ExcelExporter implements IExcelExporter {
                             cell.setCellValue(d);
                             cell.setCellStyle(dateTimeStyle);
                         } else {
-                            cell.setCellValue(val.toString());
+                            String text = val.toString();
+                            cell.setCellValue(text);
+                            if (sanitizeFormulas && isFormulaPrefix(text)) {
+                                cell.setCellStyle(quotePrefixStyle);
+                            }
                         }
                     }
                 }
@@ -160,5 +179,28 @@ public class ExcelExporter implements IExcelExporter {
         } catch (IOException e) {
             throw new ExportException("Failed to write Excel workbook: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Returns {@code true} if {@code value} starts with a spreadsheet formula trigger character
+     * ({@code =}, {@code +}, {@code -}, {@code @}, {@code \t}, or {@code \r}).
+     */
+    public static boolean isFormulaPrefix(String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        char first = value.charAt(0);
+        return first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r';
+    }
+
+    /**
+     * Neutralizes spreadsheet formula injection (CWE-1236) by prefixing values starting with
+     * {@code =}, {@code +}, {@code -}, {@code @}, {@code \t}, or {@code \r} with a single quote.
+     */
+    public static String sanitizeFormula(String value) {
+        if (isFormulaPrefix(value)) {
+            return "'" + value;
+        }
+        return value;
     }
 }
