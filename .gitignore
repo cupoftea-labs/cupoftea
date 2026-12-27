@@ -42,7 +42,9 @@ __pycache__/
 *.py[cod]
 
 ### Documentation Site Build ###
+# MkDocs build & plugin cache
 site/
+.cache/
 
 ### Benchmark Generated Outputs ###
 benchmarks/results/

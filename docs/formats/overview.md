@@ -4,7 +4,7 @@ CupOfTea uses a pluggable, modular IO architecture powered by `java.util.Service
 
 ---
 
-## 🧩 Architecture Overview
+## Architecture Overview
 
 ```mermaid
 flowchart TD
@@ -22,7 +22,7 @@ flowchart TD
 
 ---
 
-## 📦 Supported Formats Matrix
+## Supported Formats Matrix
 
 | Format | Module | Read Support | Write Support | Underlying Engine |
 | :--- | :--- | :---: | :---: | :--- |
@@ -37,7 +37,7 @@ flowchart TD
 
 ---
 
-## ⚙️ The Fluent Read & Write API
+## The Fluent Read & Write API
 
 ### Reading Files
 
@@ -71,7 +71,7 @@ df.write().yaml("output.yaml");
 
 ---
 
-## 🛠️ Implementing a Custom Format Provider
+## Implementing a Custom Format Provider
 
 You can add support for proprietary or new file formats without modifying CupOfTea's core codebase!
 

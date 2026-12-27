@@ -1,0 +1,2699 @@
+# CupOfTea — Complete Documentation Context (llms-full.txt)
+
+> Auto-generated from CupOfTea documentation sources for large-context LLMs and coding agents.
+> Index: https://cupoftea-labs.github.io/cupoftea/llms.txt
+> Repository: https://github.com/cupoftea-labs/cupoftea
+
+================================================================================
+SOURCE: docs/index.md (Home & Overview)
+================================================================================
+
+<div class="cot-hero" markdown>
+<div class="cot-hero__top">
+  <img src="assets/logo.svg" alt="CupOfTea logo" class="cot-hero__logo" />
+  <div>
+    <h1 class="cot-hero__title">CupOfTea</h1>
+    <p class="cot-hero__tagline">Lightweight, modular columnar DataFrame library for Java 17+ — pandas-inspired fluent API backed by contiguous primitive vectors.</p>
+  </div>
+</div>
+
+<div class="cot-hero__actions">
+  <a href="getting-started/installation/" class="cot-btn cot-btn--primary">Get Started &rarr;</a>
+  <a href="https://github.com/cupoftea-labs/cupoftea" class="cot-btn cot-btn--secondary">GitHub Repository</a>
+  <a href="getting-started/cookbook/" class="cot-btn cot-btn--secondary">Cookbook</a>
+</div>
+
+<div class="cot-badges">
+  <a href="https://central.sonatype.com/namespace/io.github.cupoftea-labs" class="cot-pill cot-pill--accent">Maven Central v0.36.0</a>
+  <span class="cot-pill">Java 17+</span>
+  <span class="cot-pill">Apache-2.0</span>
+  <span class="cot-pill">Pure JVM (No JNI)</span>
+  <a href="https://github.com/cupoftea-labs/cupoftea/stargazers"><img src="https://img.shields.io/github/stars/cupoftea-labs/cupoftea?style=flat&color=4E5F46&labelColor=F2EFE6" alt="GitHub stars" /></a>
+</div>
+</div>
+
+## Start in 30 Seconds
+
+`CupOfTea` is the main DataFrame class (implementing `IDataFrame`). Switch tabs to copy the dependency or run a complete NA-safe CSV-to-Parquet aggregation pipeline:
+
+=== "Quick Example"
+
+    ```java hl_lines="15-24 29"
+    import com.cupoftea.CupOfTea;
+    import com.cupoftea.table.Aggregations;
+    import com.cupoftea.table.Schema;
+
+    public class QuickExample {
+        public static void main(String[] args) {
+            // 1. Ingest CSV with an explicit schema (or omit .schema(...) for auto-inference)
+            Schema schema = Schema.of(
+                    "region", Schema.STRING,
+                    "revenue", Schema.DOUBLE
+            );
+            CupOfTea sales = CupOfTea.read()
+                    .schema(schema)
+                    .csv("sales_data.csv");
+
+            // 2. First-class NA handling + filtering + parallel columnar GroupBy
+            CupOfTea summary = sales
+                    .dropna("revenue")
+                    .filter(row -> !row.isNA("region") && row.getDouble("revenue") > 1000.0)
+                    .asParallel()
+                    .groupBy("region")
+                    .aggregate(
+                            Aggregations.sum("revenue").as("total_revenue"),
+                            Aggregations.mean("revenue").as("avg_revenue"),
+                            Aggregations.count().as("orders")
+                    );
+
+            summary.head(10).print();
+
+            // 3. Export directly to Apache Parquet (or JSON / CSV / SQL)
+            summary.write().parquet("high_value_summary.parquet");
+        }
+    }
+    ```
+
+=== "Maven"
+
+    ```xml hl_lines="2-4"
+    <dependency>
+        <groupId>io.github.cupoftea-labs</groupId>
+        <artifactId>cupoftea-all</artifactId>
+        <version>0.36.0</version>
+    </dependency>
+    ```
+
+=== "Gradle (Kotlin)"
+
+    ```kotlin hl_lines="1"
+    implementation("io.github.cupoftea-labs:cupoftea-all:0.36.0")
+    ```
+
+=== "Gradle (Groovy)"
+
+    ```groovy hl_lines="1"
+    implementation 'io.github.cupoftea-labs:cupoftea-all:0.36.0'
+    ```
+
+=== "JBang (Zero Setup)"
+
+    ```bash
+    jbang --deps io.github.cupoftea-labs:cupoftea-all:0.36.0 -c '
+    import com.cupoftea.CupOfTea;
+    import java.util.List;
+    CupOfTea df = new CupOfTea();
+    df.addColumn("region", List.of("US", "EU", "US"));
+    df.addColumn("revenue", List.of(1250.0, 980.0, 2100.0));
+    df.print();
+    '
+    ```
+
+!!! tip "Zero-boxing hot paths"
+    For tight inner loops over millions of rows without row projection overhead, access primitive arrays directly via `df.getColumnVector("revenue")` or stream batches with `df.consumeColumnar(...)`. See [Columnar Engine](core/columnar-engine.md).
+
+---
+
+## Columnar Architecture
+
+CupOfTea separates pluggable I/O adapters (`ServiceLoader` SPI) from a contiguous primitive columnar memory engine:
+
+<div class="cot-diagram-card">
+<svg viewBox="0 0 960 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CupOfTea Columnar Architecture: Inputs to ColumnVector Engine to Fluent API to Outputs">
+  <defs>
+    <marker id="cot-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--cot-bar-accent)" />
+    </marker>
+  </defs>
+
+  <!-- Layer 1: Inputs -->
+  <rect x="8" y="24" width="200" height="142" rx="12" fill="var(--cot-surface-subtle)" stroke="var(--cot-border)" stroke-width="1.5"/>
+  <text x="24" y="50" font-family="Outfit, Inter, sans-serif" font-size="12" font-weight="700" fill="var(--cot-bar-accent)">01 · INGEST (SPI)</text>
+  <text x="24" y="76" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="var(--cot-text-primary)">Pluggable Readers</text>
+  <text x="24" y="102" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--cot-text-muted)">CSV · Parquet · Arrow</text>
+  <text x="24" y="122" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--cot-text-muted)">SQL/JDBC · JSON · Excel</text>
+  <text x="24" y="142" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--cot-text-muted)">S3 · GCS · Azure · HTTP</text>
+
+  <line x1="208" y1="95" x2="236" y2="95" stroke="var(--cot-bar-accent)" stroke-width="2" marker-end="url(#cot-arrow)"/>
+
+  <!-- Layer 2: ColumnVector Engine -->
+  <rect x="242" y="14" width="268" height="162" rx="12" fill="var(--cot-surface-subtle)" stroke="var(--cot-bar-primary)" stroke-width="2"/>
+  <text x="258" y="40" font-family="Outfit, Inter, sans-serif" font-size="12" font-weight="700" fill="var(--cot-bar-primary)">02 · COLUMNAR MEMORY</text>
+  <text x="258" y="66" font-family="Inter, sans-serif" font-size="14.5" font-weight="700" fill="var(--cot-text-primary)">ColumnVector Engine</text>
+  <rect x="258" y="80" width="236" height="24" rx="6" fill="var(--cot-surface)" stroke="var(--cot-border)" stroke-width="1"/>
+  <text x="268" y="96" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--cot-text-primary)">int[] · long[] · double[]</text>
+  <rect x="258" y="110" width="236" height="24" rx="6" fill="var(--cot-surface)" stroke="var(--cot-border)" stroke-width="1"/>
+  <text x="268" y="126" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--cot-text-primary)">UTF-8 byte[] + int[] offsets</text>
+  <rect x="258" y="140" width="236" height="24" rx="6" fill="var(--cot-surface)" stroke="var(--cot-border)" stroke-width="1"/>
+  <text x="268" y="156" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--cot-text-muted)">BitSet NA · zero-copy slice</text>
+
+  <line x1="510" y1="95" x2="538" y2="95" stroke="var(--cot-bar-accent)" stroke-width="2" marker-end="url(#cot-arrow)"/>
+
+  <!-- Layer 3: Fluent API -->
+  <rect x="544" y="24" width="204" height="142" rx="12" fill="var(--cot-surface-subtle)" stroke="var(--cot-border)" stroke-width="1.5"/>
+  <text x="560" y="50" font-family="Outfit, Inter, sans-serif" font-size="12" font-weight="700" fill="var(--cot-bar-accent)">03 · COMPUTE API</text>
+  <text x="560" y="76" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="var(--cot-text-primary)">Eager &amp; Lazy Streaming</text>
+  <text x="560" y="102" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--cot-text-muted)">filter · groupBy · join</text>
+  <text x="560" y="122" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--cot-text-muted)">rolling · window · pivot</text>
+  <text x="560" y="142" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--cot-text-muted)">asParallel() · scan()</text>
+
+  <line x1="748" y1="95" x2="776" y2="95" stroke="var(--cot-bar-accent)" stroke-width="2" marker-end="url(#cot-arrow)"/>
+
+  <!-- Layer 4: Outputs -->
+  <rect x="782" y="24" width="170" height="142" rx="12" fill="var(--cot-surface-subtle)" stroke="var(--cot-border)" stroke-width="1.5"/>
+  <text x="798" y="50" font-family="Outfit, Inter, sans-serif" font-size="12" font-weight="700" fill="var(--cot-bar-accent)">04 · EGRESS</text>
+  <text x="798" y="76" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="var(--cot-text-primary)">Sinks &amp; Export</text>
+  <text x="798" y="102" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--cot-text-muted)">Parquet (ZSTD)</text>
+  <text x="798" y="122" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--cot-text-muted)">Arrow · SQL · CSV</text>
+  <text x="798" y="142" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--cot-text-muted)">Records · Plots</text>
+</svg>
+</div>
+
+---
+
+## Core Capabilities
+
+<div class="grid cards" markdown>
+
+-   :material-memory:{ .lg .middle } **Columnar Primitive Engine**
+
+    ---
+
+    Contiguous primitive arrays (`int[]`, `double[]`, `long[]`, `float[]`, `boolean[]`), Arrow-style UTF-8 byte buffers for strings, and compact `BitSet` null bitmasks eliminate per-cell boxing and GC pressure.
+
+    [:octicons-arrow-right-24: Columnar Engine](core/columnar-engine.md)
+
+-   :material-table-column:{ .lg .middle } **First-Class Schema & Exact Decimals**
+
+    ---
+
+    Explicit typed schemas (`INT`, `LONG`, `DOUBLE`, `DECIMAL`, `DATE`, `DATETIME`, `INSTANT`, `STRING`) or automatic type inference on ingest, with exact `BigDecimal` currency aggregations.
+
+    [:octicons-arrow-right-24: Schema & Types](core/schema-and-types.md)
+
+-   :material-shield-check-outline:{ .lg .middle } **Predictable `NA` Semantics**
+
+    ---
+
+    First-class missing-value model (`NA.isNA`, `row.isNA`, `dropna`, `fillna`) that cleanly distinguishes missing data from empty strings (`""`) across every format reader and aggregator.
+
+    [:octicons-arrow-right-24: Null & NA Policy](core/null-policy.md)
+
+-   :material-source-branch:{ .lg .middle } **Unified Mutation Modes**
+
+    ---
+
+    Fast in-place builder execution (`MutationMode.IN_PLACE`) by default, paired with opt-in immutable `MutationMode.COPY_ON_WRITE` via `.asCopyOnWrite()` and explicit `.copy()`.
+
+    [:octicons-arrow-right-24: Mutation Modes](core/mutation-modes.md)
+
+-   :material-puzzle-outline:{ .lg .middle } **Zero-Bloat SPI Modularity**
+
+    ---
+
+    `cupoftea-core` ships with zero heavy transitive dependencies. Add only the format modules you need (`cupoftea-parquet`, `cupoftea-sql`, `cupoftea-storage`) or pull `cupoftea-all`.
+
+    [:octicons-arrow-right-24: Modules & SPI](formats/overview.md)
+
+-   :material-flash-outline:{ .lg .middle } **Parallel & Streaming Execution**
+
+    ---
+
+    Multi-core parallel `GroupBy` and filtering (`asParallel()`), plus lazy out-of-core streaming (`CupOfTea.scan()`) for multi-gigabyte CSV, Parquet, and JDBC pipelines.
+
+    [:octicons-arrow-right-24: GroupBy & Streaming](core/groupby-aggregations.md)
+
+</div>
+
+---
+
+## Performance Snapshot (Reproducible JMH & 1BRC)
+
+Measured on **Apple Silicon (8-core, 24 GB RAM), OpenJDK 21, JMH 1.37** (lower is better):
+
+<div class="cot-diagram-card">
+<svg viewBox="0 0 920 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Horizontal bar chart comparing CupOfTea against Tablesaw, Pandas, and Polars">
+  <!-- Left Panel: 100k JMH vs Tablesaw -->
+  <text x="12" y="24" font-family="Outfit, Inter, sans-serif" font-size="14" font-weight="700" fill="var(--cot-text-primary)">JMH Competitive Baseline (100,000 rows — ms)</text>
+
+  <!-- Filter -->
+  <text x="12" y="54" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="var(--cot-text-muted)">Filter: Tablesaw 0.43.1</text>
+  <rect x="210" y="42" width="430" height="16" rx="4" fill="var(--cot-bar-muted)"/>
+  <text x="650" y="54" font-family="JetBrains Mono, monospace" font-size="11.5" fill="var(--cot-text-muted)">8.52 ms</text>
+
+  <text x="12" y="78" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="var(--cot-text-primary)">Filter: CupOfTea (Parallel)</text>
+  <rect x="210" y="66" width="26" height="16" rx="4" fill="var(--cot-bar-primary)"/>
+  <text x="246" y="78" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="var(--cot-bar-primary)">0.50 ms  (17.0x faster)</text>
+
+  <!-- GroupBy -->
+  <text x="12" y="110" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="var(--cot-text-muted)">GroupBy: Tablesaw 0.43.1</text>
+  <rect x="210" y="98" width="520" height="16" rx="4" fill="var(--cot-bar-muted)"/>
+  <text x="740" y="110" font-family="JetBrains Mono, monospace" font-size="11.5" fill="var(--cot-text-muted)">12.77 ms</text>
+
+  <text x="12" y="134" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="var(--cot-text-primary)">GroupBy: CupOfTea</text>
+  <rect x="210" y="122" width="101" height="16" rx="4" fill="var(--cot-bar-primary)"/>
+  <text x="321" y="134" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="var(--cot-bar-primary)">2.48 ms  (5.2x faster)</text>
+
+  <!-- Divider -->
+  <line x1="12" y1="158" x2="908" y2="158" stroke="var(--cot-border)" stroke-width="1"/>
+
+  <!-- Bottom Panel: 1BRC 100M rows -->
+  <text x="12" y="182" font-family="Outfit, Inter, sans-serif" font-size="14" font-weight="700" fill="var(--cot-text-primary)">1BRC End-to-End Ingest + GroupBy (100,000,000 rows, 1.5 GB — seconds)</text>
+
+  <text x="12" y="210" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="var(--cot-text-muted)">Pandas 2.2</text>
+  <rect x="210" y="198" width="420" height="16" rx="4" fill="var(--cot-bar-muted)"/>
+  <text x="640" y="210" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--cot-text-muted)">22.40 s (Tablesaw: 113.05 s / OOM)</text>
+
+  <text x="12" y="234" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="var(--cot-text-muted)">Polars (Lazy scan_csv)</text>
+  <rect x="210" y="222" width="50" height="16" rx="4" fill="var(--cot-bar-accent)"/>
+  <text x="270" y="234" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--cot-text-muted)">2.65 s</text>
+
+  <text x="12" y="258" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="var(--cot-text-primary)">CupOfTea (Lazy Streaming)</text>
+  <rect x="210" y="246" width="40" height="16" rx="4" fill="var(--cot-bar-primary)"/>
+  <text x="260" y="258" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="var(--cot-bar-primary)">2.11 s (Pure Java, 1B out-of-core: 31.12 s)</text>
+</svg>
+<p class="cot-chart-caption">Reproduce locally: <code>mvn clean package -pl cupoftea-benchmark -am -DskipTests &amp;&amp; java --add-opens=java.base/java.nio=ALL-UNNAMED -jar cupoftea-benchmark/target/benchmarks.jar competitive</code> · <a href="community/benchmarks/">Full methodology &amp; scaling tables &rarr;</a></p>
+</div>
+
+---
+
+## Explore the Documentation
+
+<div class="grid cards" markdown>
+
+-   :material-book-open-variant:{ .lg .middle } **Cookbook (Copy-Paste Recipes)**
+
+    ---
+
+    8 self-contained Java 17+ recipes with complete explicit imports: CSV→Parquet, parallel GroupBy, NA & `BigDecimal`, streaming JDBC, Joins/Windows, and Records.
+
+    [:octicons-arrow-right-24: Open Cookbook](getting-started/cookbook.md)
+
+-   :material-scale-balance:{ .lg .middle } **Comparisons & Migration**
+
+    ---
+
+    Honest architectural trade-offs and migration examples comparing CupOfTea vs. Tablesaw, DFLib, DuckDB JDBC, Apache Arrow, and Apache Spark.
+
+    [:octicons-arrow-right-24: Compare Libraries](getting-started/comparisons.md)
+
+-   :material-robot-outline:{ .lg .middle } **AI & LLM Integration (`llms.txt`)**
+
+    ---
+
+    Machine-readable [`llms.txt`](llms.txt) and [`llms-full.txt`](llms-full.txt) endpoints plus ready-to-use agent rules for Cursor, Claude Code, Antigravity, and Copilot.
+
+    [:octicons-arrow-right-24: AI Integration Guide](getting-started/ai-and-llms.md)
+
+-   :material-api:{ .lg .middle } **API Reference (Javadoc)**
+
+    ---
+
+    Complete multi-module aggregate Javadoc across `cupoftea-core` and all I/O format modules.
+
+    [:octicons-arrow-right-24: Browse Javadoc](javadoc.md)
+
+</div>
+
+================================================================================
+SOURCE: docs/getting-started/installation.md (Installation)
+================================================================================
+
+# Installation Guide
+
+CupOfTea is modular. Include the all-in-one `cupoftea-all` artifact for zero-friction onboarding, or pick only `cupoftea-core` plus the specific I/O format modules your application needs.
+
+## Prerequisites
+
+- **Java**: Java 17 LTS, Java 21 LTS, or later.
+- **Build Tool**: Maven 3.8+ or Gradle 7+ (or [JBang](https://www.jbang.dev/) for instant scripting).
+- **Latest Maven Central Release**: `0.36.0` ([check Maven Central](https://central.sonatype.com/namespace/io.github.cupoftea-labs)).
+
+---
+
+## 30-Second Quick Start (All Modules)
+
+=== "Maven (`pom.xml`)"
+
+    ```xml
+    <dependency>
+        <groupId>io.github.cupoftea-labs</groupId>
+        <artifactId>cupoftea-all</artifactId>
+        <version>0.36.0</version>
+    </dependency>
+    ```
+
+=== "Gradle (Kotlin DSL)"
+
+    ```kotlin
+    dependencies {
+        implementation("io.github.cupoftea-labs:cupoftea-all:0.36.0")
+    }
+    ```
+
+=== "Gradle (Groovy DSL)"
+
+    ```groovy
+    dependencies {
+        implementation 'io.github.cupoftea-labs:cupoftea-all:0.36.0'
+    }
+    ```
+
+=== "JBang (No Project Setup)"
+
+    ```bash
+    jbang --deps io.github.cupoftea-labs:cupoftea-all:0.36.0 -c '
+    import com.cupoftea.CupOfTea;
+    import java.util.List;
+    CupOfTea df = new CupOfTea();
+    df.addColumn("item", List.of("Tea", "Coffee"));
+    df.addColumn("price", List.of(4.5, 5.0));
+    df.print();
+    '
+    ```
+
+---
+
+## Modular Installation (Zero-Bloat)
+
+Start with `cupoftea-core` (zero heavy transitive dependencies) and add only the format modules you use. CupOfTea discovers format readers and writers automatically via `java.util.ServiceLoader`.
+
+### Maven
+
+```xml
+<!-- Core Columnar DataFrame Engine -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-core</artifactId>
+    <version>0.36.0</version>
+</dependency>
+
+<!-- Pick only the format & integration modules you need: -->
+
+<!-- CSV Support (Native FastCsvReader + OpenCSV) -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-csv</artifactId>
+    <version>0.36.0</version>
+</dependency>
+
+<!-- Parquet Support (Apache Parquet / Hadoop) -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-parquet</artifactId>
+    <version>0.36.0</version>
+</dependency>
+
+<!-- Apache Arrow IPC / Feather Support -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-arrow</artifactId>
+    <version>0.36.0</version>
+</dependency>
+
+<!-- SQL / JDBC Support (Eager & Lazy Streaming) -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-sql</artifactId>
+    <version>0.36.0</version>
+</dependency>
+
+<!-- JSON Support (Jackson) -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-json</artifactId>
+    <version>0.36.0</version>
+</dependency>
+
+<!-- Excel Support (.xlsx / .xls via Apache POI) -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-excel</artifactId>
+    <version>0.36.0</version>
+</dependency>
+
+<!-- Cloud Object Storage (S3, GCS, Azure Blob, HTTP Range Requests) -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-storage</artifactId>
+    <version>0.36.0</version>
+</dependency>
+
+<!-- HTML Table Ingestion (Jsoup) -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-html</artifactId>
+    <version>0.36.0</version>
+</dependency>
+
+<!-- YAML Support (SnakeYAML) -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-yaml</artifactId>
+    <version>0.36.0</version>
+</dependency>
+
+<!-- XML Support (JDK StAX) -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-xml</artifactId>
+    <version>0.36.0</version>
+</dependency>
+
+<!-- Declarative Plotting (Vega-Lite v5 HTML) -->
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-plot</artifactId>
+    <version>0.36.0</version>
+</dependency>
+```
+
+### Gradle
+
+=== "Kotlin DSL (`build.gradle.kts`)"
+
+    ```kotlin
+    dependencies {
+        implementation("io.github.cupoftea-labs:cupoftea-core:0.36.0")
+        implementation("io.github.cupoftea-labs:cupoftea-csv:0.36.0")
+        implementation("io.github.cupoftea-labs:cupoftea-parquet:0.36.0")
+        // Add cupoftea-sql, cupoftea-json, cupoftea-arrow, cupoftea-storage, etc. as needed
+    }
+    ```
+
+=== "Groovy DSL (`build.gradle`)"
+
+    ```groovy
+    dependencies {
+        implementation 'io.github.cupoftea-labs:cupoftea-core:0.36.0'
+        implementation 'io.github.cupoftea-labs:cupoftea-csv:0.36.0'
+        implementation 'io.github.cupoftea-labs:cupoftea-parquet:0.36.0'
+        // Add cupoftea-sql, cupoftea-json, cupoftea-arrow, cupoftea-storage, etc. as needed
+    }
+    ```
+
+---
+
+## Optional JVM Flags
+
+- **Apache Arrow (`cupoftea-arrow`) on Java 17+**: Add `--add-opens=java.base/java.nio=org.apache.arrow.memory.core,ALL-UNNAMED` to your JVM arguments when using Arrow off-heap buffers.
+- **SIMD CSV Acceleration (`cupoftea-csv`)**: Optionally pass `--add-modules jdk.incubator.vector` to enable Vector API SIMD CSV scanning (CupOfTea automatically falls back to fast scalar/SWAR scanning when absent).
+
+================================================================================
+SOURCE: docs/getting-started/quickstart.md (Quickstart Tutorial)
+================================================================================
+
+# Quickstart Tutorial
+
+This tutorial introduces you to the core workflows of **CupOfTea**: creating DataFrames, reading files, filtering, selecting, aggregating, and writing data out.
+
+---
+
+## 1. Creating a DataFrame Programmatically
+
+You can create a DataFrame from primitive arrays, Java collections, or custom schemas.
+
+```java
+import com.cupoftea.CupOfTea;
+import com.cupoftea.table.Schema;
+import java.util.List;
+
+public class Quickstart {
+    public static void main(String[] args) {
+        // Initialize an empty DataFrame
+        CupOfTea df = new CupOfTea();
+
+        // Populate with columns
+        df.addColumn("name", List.of("Alice", "Bob", "Charlie", "Diana"));
+        df.addColumn("age", List.of(28, 34, 45, 22));
+        df.addColumn("score", List.of(88.5, 92.0, 79.5, 95.0));
+
+        // Pretty print tabular data to the console
+        df.print();
+    }
+}
+```
+
+---
+
+## 2. Reading Data Files
+
+Using the fluent IO API `CupOfTea.read()`:
+
+```java
+import com.cupoftea.CupOfTea;
+import com.cupoftea.table.Schema;
+
+// Basic CSV ingestion with auto-inference
+CupOfTea sales = CupOfTea.read().csv("data/sales.csv");
+
+// With custom CSV options and explicit schema
+CupOfTea custom = CupOfTea.read()
+    .option("separator", ";")
+    .schema(Schema.of("order_id", Schema.LONG, "price", Schema.DOUBLE, "sku", Schema.STRING))
+    .csv("data/orders.csv");
+```
+
+---
+
+## 3. Row Filtering
+
+Filter rows using lambda predicates operating on strongly-typed, immutable `Row` views backed directly by columnar vectors:
+
+```java
+CupOfTea experienced = df.filter(row -> !row.isNA("age") && row.getInt("age") >= 30);
+
+experienced.print();
+```
+
+---
+
+## 4. Column Operations (Selection, Dropping, Renaming)
+
+```java
+// Select specific columns
+CupOfTea basicInfo = df.copy().select("name", "score");
+
+// Drop columns
+CupOfTea withoutAge = df.copy().drop("age");
+
+// Rename columns
+df.renameColumn("score", "test_score");
+```
+
+!!! tip "Mutation Modes"
+    Notice the use of `.copy()`. By default, CupOfTea operates with mutable builder operations (`MutationMode.IN_PLACE`) for performance. Calling `.copy()` creates an independent snapshot before branching. Alternatively, call `df.asCopyOnWrite()` to switch to immutable copy-on-write semantics.
+
+---
+
+## 5. Position Indexing (`iloc`) and Label Indexing (`loc`)
+
+### `iloc` (Integer Position)
+Supports 0-based and Python-like negative indexing:
+
+```java
+// Get the last row
+Row lastRow = df.iloc(-1);
+System.out.println("Last person: " + lastRow.getString("name"));
+
+// Get specific cell: iloc(row, col)
+Object firstCell = df.iloc(0, 0);
+
+// Slice rows: slice(startRow, endRow)
+CupOfTea firstTwo = df.slice(0, 2);
+```
+
+### `loc` (Label / Index Value)
+Set a key column as index to perform label lookups:
+
+```java
+df.setIndex("name");
+
+// Look up row with index key "Alice"
+Row alice = df.loc("Alice");
+System.out.println("Alice's age: " + alice.getInt("age"));
+```
+
+---
+
+## 6. GroupBy & Aggregations
+
+Compute group summaries easily:
+
+```java
+import com.cupoftea.table.Aggregations;
+
+CupOfTea departmentStats = employeeDf.groupBy("department")
+    .aggregate(
+        Aggregations.average("salary").as("avg_salary"),
+        Aggregations.maximum("salary").as("max_salary"),
+        Aggregations.count().as("headcount")
+    );
+
+departmentStats.print();
+```
+
+---
+
+## 7. Writing to Multiple Formats
+
+Write transformed DataFrames to disk using `CupOfTea.write()`:
+
+```java
+// Write to CSV
+df.write().csv("output/report.csv");
+
+// Write to JSON
+df.write().json("output/report.json");
+
+// Write to Parquet (if cupoftea-parquet is on the classpath)
+df.write().parquet("output/report.parquet");
+```
+
+================================================================================
+SOURCE: docs/getting-started/cookbook.md (Atomic Cookbook (Copy-Paste Recipes))
+================================================================================
+
+# Cookbook (Atomic Copy-Paste Recipes)
+
+Every recipe on this page is self-contained for **Java 17+**, uses **complete explicit imports** (no wildcard `.*`), and shows exact return types. Add `io.github.cupoftea-labs:cupoftea-all:0.36.0` (or the specific modules noted per recipe) to run any example.
+
+---
+
+## 1. CSV → NA-Safe Filter → Parquet (ZSTD + Arrow Schema)
+
+**Modules:** `cupoftea-core`, `cupoftea-csv`, `cupoftea-parquet` (or `cupoftea-all`)
+
+```java
+import com.cupoftea.CupOfTea;
+import com.cupoftea.parquet.ParquetWriteConfiguration;
+import com.cupoftea.table.Schema;
+
+public class CsvToParquetRecipe {
+    public static void main(String[] args) {
+        Schema schema = Schema.of(
+                "order_id", Schema.LONG,
+                "region", Schema.STRING,
+                "revenue", Schema.DOUBLE,
+                "order_date", Schema.DATE
+        );
+
+        CupOfTea raw = CupOfTea.read()
+                .schema(schema)
+                .option("separator", ",")
+                .csv("data/orders.csv");
+
+        CupOfTea cleaned = raw
+                .dropna("order_id", "revenue")
+                .filter(row -> !row.isNA("region") && row.getDouble("revenue") > 0.0);
+
+        ParquetWriteConfiguration parquetConfig = ParquetWriteConfiguration.builder()
+                .compression(ParquetWriteConfiguration.Compression.ZSTD)
+                .compressionLevel(3)
+                .writerVersion(ParquetWriteConfiguration.WriterVersion.PARQUET_2_0)
+                .emitArrowSchema(true)
+                .build();
+
+        cleaned.write().parquet("output/orders_clean.parquet", parquetConfig);
+    }
+}
+```
+
+---
+
+## 2. Parallel GroupBy & Multi-Metric Aggregations
+
+**Modules:** `cupoftea-core`, `cupoftea-csv` (or `cupoftea-all`)
+
+```java
+import com.cupoftea.CupOfTea;
+import com.cupoftea.table.Aggregations;
+import com.cupoftea.utils.interfaces.Order;
+import com.cupoftea.utils.interfaces.Orderer;
+
+public class ParallelGroupByRecipe {
+    public static void main(String[] args) {
+        CupOfTea df = CupOfTea.read().csv("data/transactions.csv");
+
+        CupOfTea summary = df.asParallel()
+                .groupBy("region", "category")
+                .aggregate(
+                        Aggregations.count().as("tx_count"),
+                        Aggregations.sum("amount").as("total_amount"),
+                        Aggregations.mean("amount").as("avg_amount"),
+                        Aggregations.min("amount").as("min_amount"),
+                        Aggregations.max("amount").as("max_amount")
+                )
+                .orderBy(new Orderer("total_amount", Order.DESCENDING));
+
+        summary.head(20).print();
+    }
+}
+```
+
+---
+
+## 3. Missing Values (`NA`) & Exact Currency (`BigDecimal`)
+
+**Modules:** `cupoftea-core`
+
+```java
+import com.cupoftea.CupOfTea;
+import com.cupoftea.table.Aggregations;
+import com.cupoftea.table.NA;
+import com.cupoftea.table.Row;
+import com.cupoftea.table.Schema;
+import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.List;
+
+public class MissingValuesAndDecimalRecipe {
+    public static void main(String[] args) {
+        Schema schema = Schema.of(
+                "account", Schema.STRING,
+                "balance", Schema.DECIMAL
+        );
+        CupOfTea df = new CupOfTea(schema);
+        df.addColumn("account", List.of("A1", "", "A2"));
+        df.addColumn("balance", Arrays.asList(
+                new BigDecimal("100.25"),
+                null,
+                new BigDecimal("250.75")
+        ));
+
+        // Empty string "" is a valid value; null / NA.NA / Double.NaN are missing
+        Row secondRow = df.iloc(1);
+        boolean accountMissing = secondRow.isNA("account"); // false ("")
+        boolean balanceMissing = secondRow.isNA("balance"); // true (null)
+        boolean explicitNaCheck = NA.isNA(secondRow.get("balance")); // true
+
+        // Impute missing numeric values or drop rows with missing values
+        CupOfTea imputed = df.copy().fillna("balance", BigDecimal.ZERO);
+        CupOfTea nonNullOnly = df.copy().dropna("balance");
+
+        // Exact BigDecimal aggregation without IEEE-754 floating-point drift
+        CupOfTea totals = nonNullOnly
+                .groupBy("account")
+                .aggregate(Aggregations.sum("balance").as("total_balance"));
+
+        System.out.println("accountMissing=" + accountMissing
+                + ", balanceMissing=" + balanceMissing
+                + ", explicitNaCheck=" + explicitNaCheck);
+        imputed.print();
+        totals.print();
+    }
+}
+```
+
+---
+
+## 4. JDBC / SQL → Streaming Parquet (Bounded Heap)
+
+**Modules:** `cupoftea-core`, `cupoftea-sql`, `cupoftea-parquet` (or `cupoftea-all`) + your JDBC driver
+
+```java
+import com.cupoftea.CupOfTea;
+import com.cupoftea.lazy.LazyCupOfTea;
+import com.cupoftea.parquet.ParquetWriteConfiguration;
+import com.cupoftea.sql.SqlDialect;
+import com.cupoftea.sql.SqlScanOptions;
+import com.cupoftea.table.Schema;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+
+public class JdbcToParquetStreamingRecipe {
+    public static void main(String[] args) throws SQLException {
+        String jdbcUrl = "jdbc:postgresql://localhost:5432/analytics";
+        SqlScanOptions sqlOptions = SqlScanOptions.builder()
+                .dialect(SqlDialect.POSTGRES)
+                .build();
+
+        ParquetWriteConfiguration parquetConfig = ParquetWriteConfiguration.builder()
+                .compression(ParquetWriteConfiguration.Compression.ZSTD)
+                .emitArrowSchema(true)
+                .build();
+
+        try (Connection conn = DriverManager.getConnection(jdbcUrl, "user", "password");
+             PreparedStatement stmt = conn.prepareStatement("SELECT id, created_at, amount FROM invoices");
+             ResultSet rs = stmt.executeQuery()) {
+
+            LazyCupOfTea lazy = CupOfTea.scan()
+                    .batchSize(50_000)
+                    .option("sql", sqlOptions)
+                    .resultSet(rs);
+
+            // Schema is resolved from ResultSetMetaData before the first row is read
+            Schema resolvedSchema = lazy.getSchema();
+            System.out.println("Resolved schema: " + resolvedSchema);
+
+            // Streams batch-by-batch directly into Parquet row groups
+            lazy.write().parquet("output/invoices.parquet", parquetConfig);
+        }
+    }
+}
+```
+
+---
+
+## 5. Relational Joins + Rolling & Partitioned Window Functions
+
+**Modules:** `cupoftea-core`
+
+```java
+import com.cupoftea.CupOfTea;
+import java.util.List;
+
+public class JoinsAndWindowsRecipe {
+    public static void main(String[] args) {
+        CupOfTea orders = new CupOfTea();
+        orders.addColumn("customer_id", List.of(1, 1, 2, 2));
+        orders.addColumn("day", List.of(1, 2, 1, 2));
+        orders.addColumn("amount", List.of(100.0, 150.0, 80.0, 220.0));
+
+        CupOfTea customers = new CupOfTea();
+        customers.addColumn("customer_id", List.of(1, 2));
+        customers.addColumn("tier", List.of("GOLD", "SILVER"));
+
+        // Left join on key column
+        CupOfTea enriched = orders.leftJoin(customers, "customer_id");
+
+        // 2-period rolling mean over amount
+        CupOfTea withRolling = enriched.copy()
+                .rolling(2)
+                .mean("amount", "rolling_avg_amount");
+
+        // SQL-like partitioned window rank
+        CupOfTea ranked = withRolling.copy()
+                .window()
+                .partitionBy("customer_id")
+                .orderBy("amount")
+                .rank("amount_rank");
+
+        ranked.print();
+    }
+}
+```
+
+---
+
+## 6. Safe Branching (`COPY_ON_WRITE` vs `IN_PLACE` + `.copy()`)
+
+**Modules:** `cupoftea-core`
+
+```java
+import com.cupoftea.CupOfTea;
+import java.util.List;
+
+public class MutationModeRecipe {
+    public static void main(String[] args) {
+        CupOfTea base = new CupOfTea();
+        base.addColumn("id", List.of(1, 2, 3));
+        base.addColumn("score", List.of(50.0, 80.0, 95.0));
+
+        // Option A: Explicit deep copy in default IN_PLACE mode
+        CupOfTea branchA = base.copy().drop("score");
+
+        // Option B: Immutable copy-on-write mode (every transform returns a new CupOfTea)
+        CupOfTea immutableBase = base.copy().asCopyOnWrite();
+        CupOfTea branchB = immutableBase.select("id");
+        CupOfTea branchC = immutableBase.filter(row -> !row.isNA("score") && row.getDouble("score") >= 80.0);
+
+        branchA.print();
+        branchB.print();
+        branchC.print();
+    }
+}
+```
+
+---
+
+## 7. Java Records ↔ DataFrame
+
+**Modules:** `cupoftea-core`
+
+```java
+import com.cupoftea.CupOfTea;
+import java.util.List;
+
+public class JavaRecordsRecipe {
+    public record Trade(String symbol, int quantity, double price) {}
+
+    public static void main(String[] args) {
+        List<Trade> trades = List.of(
+                new Trade("AAPL", 10, 210.50),
+                new Trade("GOOG", 5, 182.00)
+        );
+
+        // Ingest Java Records into a columnar DataFrame
+        CupOfTea df = CupOfTea.read().records(trades);
+
+        // Filter and export back to strongly-typed Java Records
+        List<Trade> largeTrades = df
+                .filter(row -> !row.isNA("quantity") && row.getInt("quantity") >= 10)
+                .write()
+                .records(Trade.class);
+
+        largeTrades.forEach(System.out::println);
+    }
+}
+```
+
+---
+
+## 8. Zero-Boxing Columnar Vector Access & Custom Sinks
+
+**Modules:** `cupoftea-core`, `cupoftea-parquet`
+
+```java
+import com.cupoftea.CupOfTea;
+import com.cupoftea.parquet.ParquetColumnarBatchConsumer;
+import com.cupoftea.parquet.ParquetWriteConfiguration;
+import com.cupoftea.table.vector.ColumnVector;
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+public class ZeroBoxingColumnarRecipe {
+    public static void main(String[] args) throws IOException {
+        CupOfTea df = new CupOfTea();
+        df.addColumn("price", List.of(10.5, 20.0, 30.5));
+
+        // Direct primitive array access without boxing Double objects
+        ColumnVector priceVec = df.getColumnVector("price");
+        double total = 0.0;
+        for (int i = 0; i < priceVec.size(); i++) {
+            if (!priceVec.isNull(i)) {
+                total += priceVec.getDouble(i);
+            }
+        }
+        System.out.println("Total: " + total);
+
+        // Stream columnar vectors directly into Parquet without row materialization
+        ParquetWriteConfiguration conf = ParquetWriteConfiguration.builder()
+                .compression(ParquetWriteConfiguration.Compression.ZSTD)
+                .build();
+
+        try (ParquetColumnarBatchConsumer sink = ParquetColumnarBatchConsumer.open(
+                new File("output/direct.parquet"), conf)) {
+            df.consumeColumnar(sink);
+            sink.finish();
+        }
+    }
+}
+```
+
+================================================================================
+SOURCE: docs/getting-started/comparisons.md (Comparisons & Migration)
+================================================================================
+
+# Comparisons & Migration
+
+Choosing a tabular data engine on the JVM depends on your workload: in-process microservices, streaming ETL without Spark, SQL analytics, or zero-copy IPC. This page lays out honest trade-offs between **CupOfTea** and the main Java/JVM alternatives.
+
+---
+
+## Quick Decision Matrix
+
+| Library | Best For | Memory Model | Native Parquet / Arrow | Pure Java (No JNI) | Streaming / Out-of-Core |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| **CupOfTea** | Modular in-process ETL, pandas-like Java API, Parquet/CSV/SQL pipelines without Spark | Primitive columnar arrays + UTF-8 byte buffers + `BitSet` nulls | ✅ (`cupoftea-parquet`, `cupoftea-arrow`) | ✅ (Pure JVM) | ✅ (`CupOfTea.scan()`, streaming sinks) |
+| **Tablesaw** | Exploratory analysis & interactive notebooks on small/medium datasets | Columnar (`fastutil` / RoaringBitmap) | Community / external | ✅ | ❌ (In-memory) |
+| **DFLib** | Lightweight, immutable functional ETL pipelines in pure Java | Immutable columnar series | Optional (`dflib-parquet`) | ✅ | ❌ (In-memory) |
+| **DuckDB JDBC** | Heavy ad-hoc SQL analytics, complex multi-way joins, OLAP queries on Parquet/CSV | Native C++ vectorized engine (off-heap) | ✅ (Built-in C++) | ❌ (Native binary via JNI) | ✅ (Out-of-core spill) |
+| **Apache Arrow Java** | Low-level zero-copy IPC, Flight RPC, cross-language memory sharing | Off-heap `BufferAllocator` (`ValueVector`) | Via Arrow Dataset / Parquet | Mostly (JNI for Dataset/C Data) | Manual batch management |
+| **Apache Spark** | Multi-node distributed cluster processing (terabytes+) | Distributed JVM + Tungsten off-heap | ✅ | Cluster runtime | ✅ (Distributed) |
+
+---
+
+## Detailed Trade-Offs
+
+### CupOfTea vs. Tablesaw
+
+**Choose CupOfTea when:**
+- You need higher throughput on filtering, aggregations, and large CSV/Parquet ingestion (up to **17× faster** on parallel filter and **5.2× faster** on GroupBy at 100k rows; handles 100M+ row 1BRC streaming where Tablesaw hits OOM — see [Benchmarks](../community/benchmarks.md)).
+- You want strict, zero-bloat modularity (`cupoftea-core` has no heavy transitive dependencies; add `cupoftea-parquet`, `cupoftea-sql`, or `cupoftea-storage` independently via SPI).
+- You need first-class `BigDecimal` (`Schema.DECIMAL`), Java Records/DTO mapping, and streaming JDBC → Parquet sinks.
+
+**Choose Tablesaw when:**
+- You already have a codebase heavily invested in Tablesaw's `Table` / `DoubleColumn` / `Selection` API and its built-in Plotly Java wrappers on small-to-medium datasets.
+
+#### Quick Migration: Tablesaw → CupOfTea
+
+=== "Tablesaw"
+
+    ```java
+    Table t = Table.read().csv("sales.csv");
+    Table filtered = t.where(t.doubleColumn("revenue").isGreaterThan(1000.0));
+    Table summary = filtered.summarize("revenue", sum, mean).by("region");
+    ```
+
+=== "CupOfTea"
+
+    ```java
+    import com.cupoftea.CupOfTea;
+    import com.cupoftea.table.Aggregations;
+
+    CupOfTea df = CupOfTea.read().csv("sales.csv");
+    CupOfTea summary = df
+            .dropna("revenue")
+            .filter(row -> row.getDouble("revenue") > 1000.0)
+            .asParallel()
+            .groupBy("region")
+            .aggregate(
+                    Aggregations.sum("revenue").as("sum_revenue"),
+                    Aggregations.mean("revenue").as("mean_revenue")
+            );
+    ```
+
+---
+
+### CupOfTea vs. DFLib
+
+**Choose CupOfTea when:**
+- You need high-throughput streaming CSV/Parquet/JDBC pipelines (out-of-core `CupOfTea.scan()` and `BatchSink`), parallel multi-core `GroupBy`, or cloud object storage (`s3://`, `gs://`, `abfss://`, HTTP range requests).
+- You want flexible mutation modes: fast `MutationMode.IN_PLACE` by default for builder pipelines, plus opt-in `MutationMode.COPY_ON_WRITE` when immutability is required.
+
+**Choose DFLib when:**
+- You prefer a strictly immutable, expression-tree-first functional API (`Exp.$int(...)`) and deep integration with Bootique / Cayenne ecosystems on in-memory datasets.
+
+---
+
+### CupOfTea vs. DuckDB (JDBC)
+
+**Choose CupOfTea when:**
+- You must stay **100% pure JVM** with no native JNI binaries (e.g., restricted containers, Alpine/musl images, GraalVM/strict security environments, or multi-arch deployments).
+- You prefer a strongly-typed Java fluent API (`Row`, `Schema`, `ColumnVector`, Java Records/DTOs, custom Java lambdas) rather than embedding SQL strings.
+- You need fine-grained programmatic Parquet writing (`ParquetWriteConfiguration`, `ARROW:schema` footer metadata, `ParquetColumnarBatchConsumer`, streaming `ParquetAppender` concat).
+
+**Choose DuckDB JDBC when:**
+- Your team prefers writing full ANSI SQL (CTEs, complex multi-table analytical queries, recursive queries) and shipping a native C++ JNI library is acceptable in your deployment environment.
+- You are running heavy multi-way OLAP joins over multi-gigabyte local Parquet files where a C++ vectorized SQL optimizer shines.
+
+---
+
+### CupOfTea vs. Apache Arrow Java
+
+**Choose CupOfTea when:**
+- You want a high-level DataFrame API (`filter`, `groupBy`, `join`, `rolling`, `window`, `pivot`, `melt`) without manually managing `RootAllocator`, `VectorSchemaRoot`, reference counts, and off-heap memory leaks.
+- Note: CupOfTea **complements** Arrow — `cupoftea-arrow` reads/writes Arrow IPC & Feather files directly, and `cupoftea-parquet` can embed `ARROW:schema` metadata in Parquet footers for seamless PyArrow / DuckDB / Polars interop.
+
+**Choose Apache Arrow Java directly when:**
+- You are building a low-level database engine, Arrow Flight RPC server, or zero-copy C Data Interface bridge where manual off-heap memory lifecycle management is required.
+
+---
+
+### CupOfTea vs. Apache Spark (Single-Node ETL)
+
+**Choose CupOfTea when:**
+- Your data fits on a single machine (megabytes to tens of gigabytes via streaming `CupOfTea.scan()`), and you want sub-second JVM startup, a lightweight library dependency instead of a Spark cluster/driver, and direct embedding inside Spring Boot, Quarkus, Micronaut, or AWS Lambda services.
+
+**Choose Apache Spark when:**
+- Your workload genuinely requires horizontal scaling across a multi-node cluster (hundreds of gigabytes to petabytes) with distributed shuffle and fault tolerance.
+
+================================================================================
+SOURCE: docs/core/columnar-engine.md (Columnar Engine)
+================================================================================
+
+# Columnar Engine & Memory Layout
+
+Traditional Java DataFrame implementations typically represent tables as `List<Map<String, Object>>` or arrays of boxed objects (`Object[]`). While flexible, this approach incurs substantial overhead:
+1. **Per-cell heap allocation**: Every single primitive (`int`, `double`, `boolean`) is boxed into an `Integer`, `Double`, etc.
+2. **Poor cache locality**: Row objects are scattered unpredictably across the JVM heap.
+3. **High garbage collection pressure**: Hundreds of thousands of short-lived objects.
+
+**CupOfTea** uses a dedicated **Columnar Engine** (`ColumnVector`) architecture.
+
+---
+
+## Architecture
+
+```mermaid
+classDiagram
+    class ColumnVector {
+        <<abstract>>
+        +int size()
+        +boolean isNull(int row)
+        +void setNull(int row)
+        +Object get(int row)
+    }
+
+    class IntColumnVector {
+        -int[] data
+        -BitSet nulls
+        +int getInt(int row)
+    }
+
+    class DoubleColumnVector {
+        -double[] data
+        -BitSet nulls
+        +double getDouble(int row)
+    }
+
+    class LongColumnVector {
+        -long[] data
+        -BitSet nulls
+        +long getLong(int row)
+    }
+
+    class FloatColumnVector {
+        -float[] data
+        -BitSet nulls
+        +float getFloat(int row)
+    }
+
+    class BooleanColumnVector {
+        -boolean[] data
+        -BitSet nulls
+        +boolean getBoolean(int row)
+    }
+
+    class StringColumnVector {
+        -byte[] values
+        -int[] offsets
+        -BitSet nulls
+        +String getString(int row)
+        +int hashRow(int row)
+        +boolean rowsEqual(int rowA, int rowB)
+    }
+
+    class ObjectColumnVector {
+        -Object[] data
+        -BitSet nulls
+    }
+
+    ColumnVector <|-- IntColumnVector
+    ColumnVector <|-- DoubleColumnVector
+    ColumnVector <|-- LongColumnVector
+    ColumnVector <|-- FloatColumnVector
+    ColumnVector <|-- BooleanColumnVector
+    ColumnVector <|-- StringColumnVector
+    ColumnVector <|-- ObjectColumnVector
+```
+
+---
+
+## Key Advantages
+
+### 1. Primitive Contiguous Storage
+- Data is stored in typed Java primitive arrays (`int[]`, `double[]`, `long[]`, `float[]`, `boolean[]`).
+- Reads and iterations operate directly on continuous memory segments, maximizing L1/L2 CPU cache prefetching.
+
+### 2. Space-Efficient Null Bitmasks
+- Missing values are tracked using a compact `java.util.BitSet`.
+- Rather than setting object pointers to `null`, a single bit per row indicates whether a value is present or absent.
+- 1 million rows require only ~122 KB of null bitmask memory per column.
+
+### 3. Minimized GC Pressure
+- Primitive arrays are allocated in chunks. Transforming or filtering columnar vectors creates far fewer object allocations, dramatically easing JVM GC pauses on large datasets.
+
+### 4. Zero-Allocation GroupBy Engine
+- Traditional dataframe grouping creates millions of heap objects (`Map<List<Object>, List<Integer>>`).
+- CupOfTea utilizes an open-addressing primitive hash table (`GroupHashTable`) storing representative row indices in contiguous `int[]` arrays.
+- Aggregate reductions (`sum`, `mean`, `min`, `max`, `count`) accumulate single-pass updates directly into primitive arrays (`double[]`, `long[]`, `int[]`) and populate destination `ColumnVector` instances without boxing or creating row-level objects.
+
+### 5. Software Prefetching via Interleaved Probing (AMAC)
+- When hash tables exceed Last-Level Cache (LLC, threshold $\ge 32,768$ entries), memory access latency to main RAM causes CPU execution pipeline stalls.
+- CupOfTea employs Asynchronous Memory Access Chaining (AMAC) / Interleaved Probing with prefetch distance $K = 8$:
+  - In `DataFrameJoiner` (`IntHashJoinIndex`, `LongHashJoinIndex`, and `StringHashJoinIndex`), batch probing interleaves bucket resolution and collision traversal across 8 keys simultaneously.
+  - In `GroupHashTable` / `GroupBy`, `findOrInsertBatch` processes keys in interleaved windows of 8 elements.
+  - This overlaps memory stall cycles across modern CPU Line Fill Buffers (Memory-Level Parallelism), achieving high throughput even on out-of-cache join and partition workloads.
+  - Small hash tables fitting in L2/L3 cache automatically bypass the buffer overhead via scalar fast paths.
+
+---
+
+## Direct Vector Access
+
+The engine exposes typed vector methods directly to eliminate auto-unboxing in hot paths:
+
+```java
+ColumnVector intVector = df.getColumnVector("id");
+for (int i = 0; i < intVector.size(); i++) {
+    if (!intVector.isNull(i)) {
+        int val = intVector.getInt(i); // zero unboxing overhead
+        // perform calculation
+    }
+}
+```
+
+To inspect columns with their logical `DataType` tags or stream batches into custom sinks without row materialization (`@ApiStatus.Experimental`):
+
+```java
+df.forEachColumn((col, vec) -> {
+    DataType tag = vec.getDataType(); // INT, DOUBLE, STRING, DATE, ...
+    // read unboxed values from vec
+});
+
+df.consumeColumnar((schema, columns, rowCount) -> {
+    // process List<ColumnVector> directly
+});
+```
+
+> **Prefer columnar sink; row `getRow` is for random access / small data.**
+
+================================================================================
+SOURCE: docs/core/schema-and-types.md (Schema & Types)
+================================================================================
+
+# Schema & Data Types
+
+CupOfTea features a strongly-typed schema model that defines the name and data type of every column in a DataFrame.
+
+---
+
+## 🏷️ Supported Data Types
+
+The enum `com.cupoftea.table.DataType` specifies the supported logical types:
+
+| DataType | Java Class / Representation | Internal ColumnVector | Notes |
+| :--- | :--- | :--- | :--- |
+| `INT` | `java.lang.Integer` | `IntColumnVector` (`int[]`) | 32-bit signed integer |
+| `LONG` | `java.lang.Long` | `LongColumnVector` (`long[]`) | 64-bit signed integer |
+| `DOUBLE` | `java.lang.Double` | `DoubleColumnVector` (`double[]`) | 64-bit floating point |
+| `FLOAT` | `java.lang.Float` | `FloatColumnVector` (`float[]`) | 32-bit floating point |
+| `BOOLEAN` | `java.lang.Boolean` | `BooleanColumnVector` (`boolean[]`) | Logical boolean |
+| `STRING` | `java.lang.String` | `StringColumnVector` (`byte[] values` + `int[] offsets`) | Contiguous Arrow-style UTF-8 text data |
+| `DECIMAL` | `java.math.BigDecimal` | `ObjectColumnVector` | High-precision / financial calculations |
+| `DATE` | `java.time.LocalDate` | `ObjectColumnVector` | Calendar dates (`YYYY-MM-DD`) |
+| `DATETIME` | `java.time.LocalDateTime` | `ObjectColumnVector` | Date and time without timezone |
+| `INSTANT` | `java.time.Instant` | `ObjectColumnVector` | UTC timestamp |
+| `OBJECT` | `java.lang.Object` | `ObjectColumnVector` | Generic fallback |
+
+---
+
+## 🛠️ Defining a Schema
+
+You can define a schema fluently using `Schema.of(...)`:
+
+```java
+import com.cupoftea.table.Schema;
+import static com.cupoftea.table.Schema.*;
+
+// Fluent varargs definition: name, type, name, type...
+Schema schema = Schema.of(
+    "id", INT,
+    "product", STRING,
+    "price", DOUBLE,
+    "active", BOOLEAN,
+    "created_at", DATETIME
+);
+```
+
+Or using the `Schema.Builder`:
+
+```java
+Schema schema = Schema.builder()
+    .add("employee_id", DataType.LONG)
+    .add("salary", DataType.DECIMAL)
+    .add("hire_date", DataType.DATE)
+    .build();
+```
+
+---
+
+## 🔄 Automatic Type Inference
+
+When importing untyped data (such as CSV or JSON) without an explicit schema, CupOfTea performs automatic type inference:
+
+1. Checks if all non-null values parse as integer (`INT` or `LONG`).
+2. Checks for floating point (`DOUBLE`).
+3. Checks for ISO date/time representations (`DATE`, `DATETIME`, `INSTANT`).
+4. Checks for boolean flags (`true`, `false`).
+5. Falls back to `STRING` if ambiguous or heterogeneous.
+
+To bypass inference for predictable performance and strict validation, supply an explicit schema to the reader:
+
+```java
+CupOfTea df = CupOfTea.read()
+    .schema(schema)
+    .csv("large_dataset.csv");
+```
+
+================================================================================
+SOURCE: docs/core/mutation-modes.md (Mutation Modes)
+================================================================================
+
+# Mutation Modes & Immutability
+
+CupOfTea supports two distinct mutation strategies: **In-Place (Mutable)** and **Copy-On-Write (Immutable Chains)**.
+
+---
+
+## ⚙️ Mutation Modes Overview
+
+The enum `com.cupoftea.MutationMode` defines the behavior of transformation operations:
+
+```java
+public enum MutationMode {
+    IN_PLACE,
+    COPY_ON_WRITE
+}
+```
+
+### 1. `IN_PLACE` (Default)
+In default mode, operations such as adding a column, renaming a column, or replacing values modify the existing DataFrame instance directly.
+
+**When to use:**
+- High-throughput batch processing where allocating new DataFrame objects would cause unnecessary heap churn.
+- Sequential ingestion or ETL pipelines where you don't need intermediate snapshots.
+
+```java
+CupOfTea df = CupOfTea.read().csv("data.csv"); // default: IN_PLACE
+
+// Modifies df directly:
+df.renameColumn("old_col", "new_col");
+df.addColumn("calculated", newValues);
+```
+
+### 2. `COPY_ON_WRITE`
+In copy-on-write mode, every mutating transformation returns a new DataFrame instance with the modifications applied, preserving the original DataFrame untouched.
+
+**When to use:**
+- Functional programming pipelines.
+- Multi-branch exploratory data analysis where the base dataset must remain immutable.
+- Concurrent read pipelines.
+
+```java
+CupOfTea baseDf = CupOfTea.read().csv("data.csv").asCopyOnWrite();
+
+// baseDf is never mutated; each operation returns a fresh DataFrame
+CupOfTea branchA = baseDf.removeColumn("salary");
+CupOfTea branchB = baseDf.addColumn("bonus", bonusList);
+```
+
+---
+
+## 🔀 Switching Modes
+
+You can freely toggle between modes using fluent helper methods:
+
+```java
+CupOfTea cow = df.asCopyOnWrite();
+CupOfTea inPlace = cow.asInPlace();
+```
+
+---
+
+## 📑 Explicit Deep Copies (`.copy()`)
+
+Regardless of mutation mode, you can always take an explicit, independent deep copy of any `CupOfTea` or `IDataFrame` instance:
+
+```java
+CupOfTea independentClone = df.copy();
+```
+
+Modifying `independentClone` will never affect the source `df`.
+
+================================================================================
+SOURCE: docs/core/dataframe-api.md (Row & DataFrame API)
+================================================================================
+
+# Row & DataFrame API
+
+The core data structures in CupOfTea are `CupOfTea` (fluent user facade), `IDataFrame` (contract implementation), and `Row` (immutable row projection).
+
+---
+
+## The `Row` API
+
+A `Row` represents a single record in the tabular structure. In CupOfTea, rows are **strongly typed and immutable**.
+
+### Typed Accessors
+
+Rather than retrieving generic `Object` instances and casting manually, `Row` provides zero-risk typed getters:
+
+```java
+Row row = df.iloc(0);
+
+// Typed getters:
+String name           = row.getString("name");
+Integer age           = row.getInt("age");
+Long count            = row.getLong("count");
+Double price          = row.getDouble("price");
+Float weight          = row.getFloat("weight");
+Boolean active        = row.getBoolean("active");
+BigDecimal amount     = row.getBigDecimal("amount");
+LocalDate date        = row.getLocalDate("date");
+LocalDateTime dateTime = row.getLocalDateTime("dateTime");
+Instant timestamp     = row.getInstant("timestamp");
+```
+
+### Missing Value Handling
+
+If the cell value is null, missing (`NA.NA`), or Not-a-Number, typed getters safely return Java `null`:
+
+```java
+if (row.getInt("optional_code") == null) {
+    // value is missing
+}
+```
+
+---
+
+## The `CupOfTea` Facade
+
+The `CupOfTea` class wraps an underlying `IDataFrame` and provides pandas-like operations:
+
+### Inspection Methods
+
+```java
+// Dimensions
+int rowCount = df.rowCount();
+int colCount = df.columnCount();
+List<String> columns = df.getColumnNames();
+
+// Pretty Print (stdout)
+df.print();
+
+// Preview
+CupOfTea top5 = df.head(5);
+CupOfTea bottom3 = df.tail(3);
+
+// Slicing
+CupOfTea middle = df.slice(10, 20); // [fromRow, toRow)
+```
+
+### Schema & Metadata
+
+```java
+Schema schema = df.getSchema();
+DataType type = df.getColumnType("salary");
+```
+
+### Column Modifications
+
+```java
+// Add columns
+df.addColumn("new_column", listOfValues);
+
+// Drop columns
+df.drop("obsolete_column");
+
+// Rename column
+df.renameColumn("old_name", "new_name");
+```
+
+================================================================================
+SOURCE: docs/core/indexing.md (Indexing (loc & iloc))
+================================================================================
+
+# Indexing: loc and iloc
+
+CupOfTea provides pandas-inspired position-based (`iloc`) and label-based (`loc`) indexing mechanisms.
+
+---
+
+## 🔢 Position-Based Indexing: `iloc`
+
+Use `iloc` when referencing rows and columns by their zero-based integer indices.
+
+### Negative Indexing
+Just like Python and pandas, negative integers count backwards from the end of the DataFrame:
+
+```java
+// Access the very last row
+Row lastRow = df.iloc(-1);
+
+// Access second-to-last row
+Row secondToLast = df.iloc(-2);
+```
+
+### Cell Access
+Retrieve a single cell by `(rowIndex, columnIndex)`:
+
+```java
+Object cell = df.iloc(0, 1);
+```
+
+### Rectangular Slicing
+Extract a 2D subset specifying `(rowStart, rowEnd, colStart, colEnd)`:
+
+```java
+// Extract rows 0..9 and columns 0..2
+CupOfTea subTable = df.iloc().slice(0, 10, 0, 3);
+```
+
+---
+
+## 🏷️ Label-Based Indexing: `loc`
+
+Use `loc` when rows are indexed by a specific key column (e.g., ID, SKU, or UUID).
+
+### Setting the Index
+
+```java
+// Designate "user_id" as the index column
+df.setIndex("user_id");
+```
+
+### Retrieving Rows by Index Key
+
+```java
+// Look up user with ID 4201
+Row userRow = df.loc(4201);
+System.out.println("User Name: " + userRow.getString("name"));
+```
+
+### Retrieving Specific Cell Value
+
+```java
+// df.loc(indexKey, columnName)
+Object email = df.loc(4201, "email");
+```
+
+================================================================================
+SOURCE: docs/core/filtering-sorting.md (Filtering & Sorting)
+================================================================================
+
+# Filtering & Sorting
+
+CupOfTea provides intuitive methods for filtering and ordering records.
+
+---
+
+## Row Filtering
+
+Filtering takes a predicate lambda `IFilter` operating on an immutable `Row`:
+
+```java
+// Keep only adults with non-null salary over $50,000
+CupOfTea highEarners = df.filter(row -> {
+    Integer age = row.getInt("age");
+    Double salary = row.getDouble("salary");
+    return age != null && age >= 18 && salary != null && salary > 50000.0;
+});
+```
+
+### Clean Handling of Missing Values (`dropna` & `fillna`)
+
+```java
+// Drop any row that contains at least one null / NA value
+CupOfTea completeOnly = df.copy().dropna();
+
+// Impute missing values with a default value
+CupOfTea imputed = df.copy().fillna("N/A");
+```
+
+---
+
+## Sorting & Ordering
+
+Sort rows by one or more columns with ascending or descending order.
+
+```java
+import com.cupoftea.utils.interfaces.Order;
+import com.cupoftea.utils.interfaces.Orderer;
+
+// Sort ascending by age
+CupOfTea sortedByAge = df.orderBy(new Orderer("age", Order.ASCENDING));
+
+// Sort descending by score
+CupOfTea topScorers = df.orderBy(new Orderer("score", Order.DESCENDING));
+```
+
+### Null Value Ordering
+CupOfTea implements standard SQL/pandas null sorting conventions:
+- By default, missing values (`null`, `NA.NA`, `Double.NaN`) are placed **last** (`Comparator.nullsLast`), ensuring clean summaries when examining top or bottom entries.
+
+================================================================================
+SOURCE: docs/core/groupby-aggregations.md (GroupBy & Aggregations)
+================================================================================
+
+# GroupBy & Aggregations
+
+CupOfTea features a high-performance, cache-conscious GroupBy engine powered by primitive open-addressing hash tables, single-pass chunk accumulation, and direct columnar vector emission. It allows segmenting massive datasets by one or more keys and computing multiple summary metrics with minimal GC overhead.
+
+---
+
+## Architecture & Engine Design
+
+Traditional JVM dataframe libraries group rows by building intermediate maps such as `Map<List<Object>, List<Integer>>` or `Map<Key, RowSet>`. On datasets with millions of rows, this produces:
+1. Millions of temporary `List<Object>` / `Tuple` composite key allocations.
+2. Millions of boxed objects (`Integer`, `Double`, etc.) and `LinkedHashMap.Entry` nodes.
+3. Severe memory fragmentation, pointer chasing, and heavy GC pauses.
+4. Multiple cache-unfriendly passes over source columns for each aggregate metric.
+
+CupOfTea solves this with three core architectural components introduced in Issue [#210](https://github.com/cupoftea-labs/cupoftea/issues/210):
+
+```mermaid
+flowchart TD
+    subgraph Input ["Columnar Input"]
+        V1["Key Column Vector(s)"]
+        V2["Value Column Vector(s)"]
+    end
+
+    subgraph HashEngine ["Primitive Group Hash Engine"]
+        HT["GroupHashTable<br/>• Flat int[] table (open addressing, linear probing)<br/>• Flat int[] hashes & int[] groupIds<br/>• Zero-allocation key lookup via row index"]
+    end
+
+    subgraph AccumEngine ["Single-Pass Chunk Accumulation"]
+        ACC["GroupAccumulators (Min / Max / Sum / Count / Mean)<br/>• Direct primitive array updates (double[], long[], int[])<br/>• Parallel thread-local accumulation<br/>• Zero-allocation chunk merging"]
+    end
+
+    subgraph Output ["Direct Columnar Vector Emission"]
+        OUT["DoubleColumnVector / IntColumnVector / StringColumnVector<br/>(No intermediate row HashMaps or object boxing)"]
+    end
+
+    V1 --> HT
+    HT --> ACC
+    V2 --> ACC
+    ACC --> OUT
+```
+
+### 1. Primitive Open-Addressing Hash Table (`GroupHashTable`)
+- Uses power-of-2 capacity with linear probing and flat primitive arrays: `int[] table`, `int[] hashes`, and `int[] groupIds`.
+- Keys are compared directly against previous rows in the source column vectors using their integer row index. **No composite key objects (`List<Object>` or `Tuple`) are allocated on key lookups.**
+- Highly optimized single-key specializations (`String`, `Integer`, `Long`, `Double`) bypassing general array lookups.
+- Memory footprint is only ~12 bytes per slot in flat arrays.
+
+### 2. Single-Pass Chunk Accumulation (`GroupAccumulator`)
+- Standard aggregations (`count`, `sum`, `mean`/`avg`, `min`, `max`, `listAgg`) implement the `GroupAccumulator` interface.
+- Each chunk data buffer is traversed **once**: for each row, the group ID is identified from `GroupHashTable` and all active accumulators update their internal primitive arrays (`double[]`, `long[]`, `int[]`) directly in CPU L1/L2 cache.
+- In multi-threaded execution (`df.asParallel()`), worker threads accumulate independently on data chunks without lock contention, followed by a fast chunk merge.
+
+### 3. Direct Columnar Vector Emission
+- Output grouped vectors (`DoubleColumnVector`, `IntColumnVector`, `LongColumnVector`, `FloatColumnVector`, `StringColumnVector`) are allocated once with the exact cardinality (`numGroups`).
+- Accumulators populate internal primitive buffers directly by group ID index without boxing (`double -> Double`) and without creating per-row `HashMap<String, Object>` containers.
+
+---
+
+## Grouping Data
+
+To start a grouped query, call `df.groupBy(...)`:
+
+```java
+import com.cupoftea.CupOfTea;
+import com.cupoftea.table.GroupBy;
+
+CupOfTea df = CupOfTea.read().csv("sales.csv");
+
+// Single-key grouping
+GroupBy byDept = df.groupBy("department");
+
+// Multi-key grouping
+GroupBy byRegionAndDept = df.groupBy("region", "department");
+```
+
+---
+
+## Aggregation Functions
+
+The `com.cupoftea.table.Aggregations` class provides a rich suite of aggregate builders:
+
+| Function | Alias | Single-Pass | Description |
+| :--- | :--- | :---: | :--- |
+| `Aggregations.count()` | — | ✅ | Total rows per group |
+| `Aggregations.count("col")` | — | ✅ | Count non-null values in column |
+| `Aggregations.sum("col")` | — | ✅ | Numeric sum (preserves `int`, `long`, `double`, `float`, `BigDecimal`) |
+| `Aggregations.mean("col")` | `average()`, `avg()` | ✅ | Arithmetic mean (`double` / `BigDecimal`) |
+| `Aggregations.min("col")` | `minimum()` | ✅ | Minimum value (supports primitives and `Comparable`) |
+| `Aggregations.max("col")` | `maximum()` | ✅ | Maximum value (supports primitives and `Comparable`) |
+| `Aggregations.listAgg("col", sep)` | `aggregate()` | ✅ | String concatenation joined by delimiter |
+| `Aggregations.first("col")` | — | ❌ | First non-null value in group |
+| `Aggregations.last("col")` | — | ❌ | Last non-null value in group |
+| `Aggregations.median("col")` | — | ❌ | Median value using linear-time `Introselect` |
+| `Aggregations.quantile("col", q)` | — | ❌ | Quantile `q` (0.0 to 1.0) |
+| `Aggregations.variance("col")` | `var()` | ❌ | Sample variance (two-pass numerically stable) |
+| `Aggregations.standardDeviation("col")` | `std()` | ❌ | Sample standard deviation |
+| `Aggregations.skewness("col")` | — | ❌ | Fisher-Pearson skewness coefficient |
+| `Aggregations.kurtosis("col")` | — | ❌ | Excess kurtosis |
+
+---
+
+## Practical Examples
+
+### 1. High-Performance Multi-Metric Aggregation (1BRC Pattern)
+Compute minimum, mean, maximum, and total counts over millions of records in a single pass:
+
+```java
+import com.cupoftea.CupOfTea;
+import com.cupoftea.table.Aggregations;
+
+CupOfTea measurements = CupOfTea.read().csv("measurements.txt");
+
+CupOfTea result = measurements.asParallel()
+    .groupBy("station")
+    .aggregate(
+        Aggregations.min("temperature").as("min_temp"),
+        Aggregations.mean("temperature").as("mean_temp"),
+        Aggregations.max("temperature").as("max_temp"),
+        Aggregations.count().as("total_readings")
+    );
+
+result.print();
+```
+
+### 2. Multi-Column Grouping with Custom Aliases
+```java
+CupOfTea summary = df.groupBy("region", "category")
+    .aggregate(
+        Aggregations.count().as("order_count"),
+        Aggregations.sum("revenue").as("total_revenue"),
+        Aggregations.avg("revenue").as("avg_ticket"),
+        Aggregations.median("delivery_days").as("median_delivery")
+    );
+```
+
+### 3. String Aggregation (`listAgg`)
+Concatenate group strings with a custom delimiter:
+```java
+CupOfTea tagsByArticle = df.groupBy("article_id")
+    .aggregate(
+        Aggregations.listAgg("tag", ", ").as("tags")
+    );
+```
+
+---
+
+## Parallel Execution (`df.asParallel()`)
+
+When grouping large DataFrames, calling `.asParallel()` partitions the underlying columnar vectors across worker threads.
+Each worker thread builds a thread-local `GroupHashTable` and updates its thread-local `GroupAccumulator` instances:
+
+```java
+// Executes parallel multi-core aggregation using the common ForkJoinPool
+CupOfTea fastSummary = df.asParallel()
+    .groupBy("customer_id")
+    .aggregate(
+        Aggregations.sum("amount").as("total_spent"),
+        Aggregations.count().as("trans_count")
+    );
+
+// Or provide a custom ExecutorService
+CupOfTea customPoolSummary = df.parallel(customExecutor)
+    .groupBy("customer_id")
+    .aggregate(Aggregations.sum("amount").as("total_spent"));
+```
+
+---
+
+## Null Value Semantics
+
+Consistent with SQL and pandas standards:
+- Missing/null values are automatically skipped during accumulation (`sum`, `mean`, `min`, `max`, `count(col)`).
+- `Aggregations.count()` counts all rows in the group regardless of nulls.
+- `Aggregations.count("col")` counts only non-null occurrences in that column.
+- If all values in a group for a given column are null, `sum`, `mean`, `min`, and `max` return `null`.
+
+================================================================================
+SOURCE: docs/core/null-policy.md (Null & Missing Value Policy)
+================================================================================
+
+# Missing-Value (NA) Model, Schema, and Null Policy
+
+## 1. Missing Values (NA) vs. Empty String
+
+CupOfTea introduces a first-class missing-value model (`com.cupoftea.table.NA`) representing absent or missing data, distinct from empty strings (`""`).
+
+| Concept | Representation | Meaning | Example |
+|---|---|---|---|
+| **Missing Value** | `null` or `NA.NA` | Value is absent, missing, or unknown | Unpopulated cell, `"NA"`, `"null"`, `null` |
+| **Empty String** | `""` | A present, valid String of length 0 | User entered empty text `""` |
+| **NaN** | `Double.NaN`, `Float.NaN` | Not-a-Number (treated as missing by `NA.isNA`) | `0.0 / 0.0` |
+
+### Testing for Missing Values
+Use `NA.isNA(value)` or `NA.isMissing(value)`:
+```java
+NA.isNA(null);          // true
+NA.isNA(NA.NA);         // true
+NA.isNA(Double.NaN);    // true
+NA.isNA("");            // false (empty string is NOT missing)
+NA.isValue("");         // true
+```
+
+## 2. Ingest Policies
+
+### CSV Ingest
+- **NA Strings**: By default, values matching `"NA"`, `"N/A"`, `"null"`, `"NULL"`, or `"#N/A"` are parsed as `null` (missing).
+- **Empty String Preservation**: For string columns, empty string values `""` are preserved as `""` rather than coerced to `null`.
+- **Configurable**: Use `CSVImporterConfiguration.setNaStrings(...)` and `setPreserveEmptyStrings(boolean)`.
+
+### JSON Ingest
+- `JSONObject.NULL` and missing JSON fields normalize to `null`.
+- JSON string `""` is preserved as `""`.
+- Primitives (`Integer`, `Long`, `Double`, `Boolean`) are preserved.
+
+### Excel Ingest
+- Blank cells (`CellType.BLANK`), error cells, or unpopulated cells become `null`.
+- String cells containing `""` remain `""`.
+- Boolean cells (`CellType.BOOLEAN`) are read directly as `Boolean`.
+- Date-formatted numeric cells (`DateUtil.isCellDateFormatted(cell)`) are read as `java.time.LocalDate` or `java.time.LocalDateTime`.
+
+## 3. Operations and Aggregations
+
+- **Sorting (`orderBy`)**: Missing values (`null`, `NA.NA`, `Double.NaN`) sort last by default (`Comparator.nullsLast`).
+- **Aggregations (`sum`, `average`, `maximum`, `minimum`, `count`)**: Missing values are skipped (ignored), matching standard SQL and pandas behavior.
+
+## 4. Explicit Schema
+
+You can define schemas explicitly on construction or ingest:
+```java
+import static com.cupoftea.table.Schema.*;
+
+Schema schema = Schema.of(
+    "year", INT,
+    "price", DOUBLE,
+    "salary", DECIMAL,
+    "created", DATE,
+    "timestamp", INSTANT
+);
+
+CupOfTea df = new CupOfTea(schema);
+df.importFromCsv(file, schema);
+```
+
+Available `DataType` constants on `Schema`:
+- `INT` (`Integer.class`)
+- `LONG` (`Long.class`)
+- `DOUBLE` (`Double.class`)
+- `FLOAT` (`Float.class`)
+- `DECIMAL` / `BIG_DECIMAL` (`BigDecimal.class`)
+- `BOOLEAN` (`Boolean.class`)
+- `STRING` (`String.class`)
+- `DATE` (`LocalDate.class`)
+- `DATETIME` (`LocalDateTime.class`)
+- `INSTANT` (`Instant.class`)
+- `OBJECT` (`Object.class`)
+
+## 5. Temporal Types: `java.time` vs Legacy `java.util.Date`
+
+- Prefer `java.time.LocalDate`, `java.time.LocalDateTime`, and `java.time.Instant`.
+- Legacy `java.util.Date` and `DateConverter` are deprecated. Converters support bidirectional conversion between `Date` and `java.time` classes.
+
+## 6. Currency and Floating-Point Precision: `BigDecimal` vs `Double`
+
+- `Double` and `Float` use IEEE 754 binary floating-point representation and are subject to representation noise (e.g. `0.1 + 0.2 != 0.3`).
+- For currency, financial amounts, or exact decimal precision, use `BigDecimal` (`Schema.DECIMAL`).
+- CupOfTea aggregations (`sum`, `average`, `maximum`, `minimum`) natively support `BigDecimal` with exact arithmetic.
+
+================================================================================
+SOURCE: docs/core/security-and-jpms.md (Security, Serialization & JPMS)
+================================================================================
+
+# Runtime Security, Serialization & JPMS Evaluation
+
+This document summarizes the runtime security hardening and Java Platform Module System (JPMS) encapsulation evaluation conducted for CupOfTea (Java 17+).
+
+---
+
+## 1. Java Serialization Audit
+
+### Audit Findings
+
+- **No internal deserialization surface**: CupOfTea does **not** use `ObjectInputStream`, `ObjectOutputStream`, or `Externalizable` anywhere in its production modules.
+- **Value types implementing `Serializable`**: `Schema`, `Column`, `Index`, `NA`, `Categorical`, `Row`, `ColumnVector` (and its concrete vector subclasses), and `ColumnVectorSlice` implement `Serializable` for interoperability with JVM frameworks.
+- **Hardened invariants**:
+  - `NA` implements `readResolve()` to preserve the singleton invariant (`NA.INSTANCE`) across deserialization.
+  - `Row` materializes lazily backed columnar values in `writeObject` and validates invariants / defensive unmodifiability in `readObject`.
+  - `Schema`, `Categorical`, and `ColumnVector` validate non-null and non-negative invariants in `readObject` to reject crafted/corrupted streams.
+- **Live view & accessor handles blocked**: `ILoc`, `Loc`, `ColumnRef`, `StringAccessor`, and `TemporalAccessor` hold references to live, non-serializable `DataFrame`/`CupOfTea` instances. Both `writeObject` (`NotSerializableException`) and `readObject` (`InvalidObjectException`) are explicitly blocked while retaining binary compatibility.
+
+### Strict `ObjectInputFilter` for Consumers
+
+If your application explicitly serializes CupOfTea value types over untrusted or persistent channels, always deserialize through `SerializationSecurity`:
+
+```java
+import com.cupoftea.utils.SerializationSecurity;
+
+try (ObjectInputStream ois = SerializationSecurity.createObjectInputStream(inputStream)) {
+    Schema schema = (Schema) ois.readObject();
+}
+```
+
+`SerializationSecurity.createFilter()` enforces:
+
+- Strict class allowlisting (only CupOfTea value types, standard JDK immutable/collection value types, and the `java.time.*` package prefix including `java.time.Ser`).
+- Bounded object graph depth (`16`), reference count (`100_000`), and array length (`10_000_000`).
+- Explicit rejection of live views (`ILoc`, `Loc`, `ColumnRef`, `StringAccessor`, `TemporalAccessor`) and arbitrary third-party gadget classes.
+- Note: `ObjectColumnVector` instances containing custom user-defined element types outside the allowlist are rejected by default; compose a custom `ObjectInputFilter` via `SerializationSecurity.createObjectInputStream(in, customFilter)` if custom element types must be deserialized.
+
+---
+
+## 2. Error & Log Hygiene
+
+CupOfTea does not emit credentials or raw untrusted payloads to `System.out`/`System.err` or logging frameworks. All storage, JDBC, and parser error paths use `com.cupoftea.utils.ErrorSanitizer`:
+
+- **`ErrorSanitizer.sanitizeUri(URI)`**: Redacts URI userinfo (`user:secret@host` → `user:***@host`) and sensitive query parameters (`sig`, `signature`, `token`, `password`, `apikey`, `x-amz-signature`, `x-amz-security-token`, `x-amz-credential`, `sas`, etc.) in `cupoftea-storage`, `cupoftea-csv`, and `cupoftea-parquet`.
+- **`ErrorSanitizer.sanitizeMessage(String)`**: Redacts embedded JDBC/URL credentials (including Oracle `thin:user/pass@`), quoted and unquoted key-value secrets, and `Bearer`/`Basic` tokens; strips CR/LF control characters (CWE-117 log injection prevention); and truncates excessively long untrusted parser error payloads.
+- **`SqlTypeMapping.sanitizeSqlErrorMessage(String)`** delegates directly to `ErrorSanitizer.sanitizeMessage(String)`.
+
+---
+
+## 3. JPMS Encapsulation Evaluation (Java 17+)
+
+### Current Blocker: Split Packages Across Modules
+
+An automated package audit across all 14 Maven modules identified **7 split packages** shared between `cupoftea-core` and format/plot modules:
+
+| Split Package | Modules Sharing Package |
+| --- | --- |
+| `com.cupoftea.importers` | `cupoftea-core`, `cupoftea-arrow`, `cupoftea-csv`, `cupoftea-excel`, `cupoftea-html`, `cupoftea-json`, `cupoftea-parquet`, `cupoftea-sql`, `cupoftea-xml`, `cupoftea-yaml` |
+| `com.cupoftea.importers.interfaces` | `cupoftea-core`, `cupoftea-arrow`, `cupoftea-csv`, `cupoftea-excel`, `cupoftea-html`, `cupoftea-json`, `cupoftea-parquet`, `cupoftea-sql`, `cupoftea-xml`, `cupoftea-yaml` |
+| `com.cupoftea.importers.configurations` | `cupoftea-csv`, `cupoftea-excel`, `cupoftea-json`, `cupoftea-xml` |
+| `com.cupoftea.exporters` | `cupoftea-core`, `cupoftea-arrow`, `cupoftea-csv`, `cupoftea-excel`, `cupoftea-json`, `cupoftea-parquet`, `cupoftea-sql`, `cupoftea-xml`, `cupoftea-yaml` |
+| `com.cupoftea.exporters.interfaces` | `cupoftea-core`, `cupoftea-arrow`, `cupoftea-excel`, `cupoftea-json`, `cupoftea-parquet`, `cupoftea-sql`, `cupoftea-xml`, `cupoftea-yaml` |
+| `com.cupoftea.exporters.configurations` | `cupoftea-csv`, `cupoftea-excel`, `cupoftea-json`, `cupoftea-xml` |
+| `com.cupoftea.plot` | `cupoftea-core`, `cupoftea-plot` |
+
+Because the Java Platform Module System **strictly prohibits split packages** between named modules on the module path, adding explicit `module-info.java` descriptors to all modules today would either fail module resolution at JVM startup or require relocating public importer/exporter classes into module-scoped packages (a SemVer **MAJOR** breaking change).
+
+### Third-Party Dependency Readiness
+
+Several transitive dependencies in format modules are also not yet fully modularized:
+
+- **Apache Parquet & Hadoop** (`cupoftea-parquet`): `hadoop-common` and `hadoop-mapreduce-client-core` contain split packages and rely on automatic modules / unnamed-module reflection.
+- **Apache Arrow** (`cupoftea-arrow`): requires `--add-opens=java.base/java.nio=ALL-UNNAMED` for off-heap `DirectByteBuffer` access.
+- **Apache POI** (`cupoftea-excel`): ships `Automatic-Module-Name` descriptors, though optional XMLBeans stacks remain classpath-oriented.
+- **Jackson / Jsoup / SnakeYAML** (`cupoftea-json`, `cupoftea-html`, `cupoftea-yaml`): provide clean JPMS metadata.
+
+### Decision & `1.0.0` Migration Roadmap
+
+1. **Immediate (0.x non-breaking)**:
+   - Declare stable `Automatic-Module-Name` manifest entries on modules that have no split packages with each other:
+     - `cupoftea-core` → `com.cupoftea.core`
+     - `cupoftea-storage` → `com.cupoftea.storage`
+   - Defer explicit `module-info.java` descriptors for format modules until `1.0.0` to avoid breaking public API imports during the `0.x` series.
+2. **Target `1.0.0` (SemVer MAJOR)**:
+   - Eliminate all 7 split packages by moving format-specific importers, exporters, and configurations under module-owned root packages (e.g., `com.cupoftea.csv.*`, `com.cupoftea.json.*`, `com.cupoftea.sql.*`, `com.cupoftea.plot.vega.*`).
+   - Add `module-info.java` to every module with explicit `exports` for public APIs only, encapsulating internal packages (such as `com.cupoftea.csv.fast`, `com.cupoftea.xml.lazy`, and internal helpers).
+   - Declare JPMS `uses` / `provides` directives mirroring existing `META-INF/services` SPIs (`FormatReader`, `FormatWriter`, `StreamingFormatWriter`, `FormatScanner`, `FormatConcatenator`, `StorageFileSystem`, `PlotProvider`).
+
+================================================================================
+SOURCE: docs/formats/overview.md (IO Formats Overview & SPI)
+================================================================================
+
+# IO Formats & Service Provider Interface (SPI)
+
+CupOfTea uses a pluggable, modular IO architecture powered by `java.util.ServiceLoader`.
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart TD
+    App["User Application: CupOfTea.read() / .write()"] --> Engine["Core SPI FormatRegistry"]
+    App --> StorageSPI["Core SPI StorageRegistry"]
+    StorageSPI -->|Discovers via ServiceLoader| CloudStorage["cupoftea-storage: S3 / GCS / Azure / HTTP"]
+    Engine -->|Discovers via ServiceLoader| CSV["cupoftea-csv: CsvFormatReader / Writer"]
+    Engine -->|Discovers via ServiceLoader| JSON["cupoftea-json: JsonFormatReader / Writer"]
+    Engine -->|Discovers via ServiceLoader| Excel["cupoftea-excel: ExcelFormatReader"]
+    Engine -->|Discovers via ServiceLoader| Parquet["cupoftea-parquet: ParquetFormatReader / Writer"]
+    Engine -->|Discovers via ServiceLoader| HTML["cupoftea-html: HtmlFormatReader"]
+    Engine -->|Discovers via ServiceLoader| YAML["cupoftea-yaml: YamlFormatReader / Writer"]
+    Engine -->|Discovers via ServiceLoader| XML["cupoftea-xml: XmlFormatReader"]
+```
+
+---
+
+## Supported Formats Matrix
+
+| Format | Module | Read Support | Write Support | Underlying Engine |
+| :--- | :--- | :---: | :---: | :--- |
+| **CSV** | `cupoftea-csv` | Yes | Yes | Native `FastCsvReader` (NIO/SIMD-ready) / OpenCSV fallback |
+| **JSON** | `cupoftea-json` | Yes | Yes | Jackson Databind |
+| **Excel** | `cupoftea-excel` | Yes (`.xlsx`, `.xls`) | In Progress | Apache POI |
+| **Parquet** | `cupoftea-parquet` | Yes | Yes | Apache Parquet / Hadoop |
+| **HTML** | `cupoftea-html` | Yes (Tables) | - | Jsoup |
+| **YAML** | `cupoftea-yaml` | Yes | Yes | SnakeYAML |
+| **XML** | `cupoftea-xml` | Yes | Yes | StAX streaming (JDK) |
+| **Cloud Storage** | `cupoftea-storage` | Yes (`s3://`, `gs://`, `abfss://`, `http(s)://`) | Yes | Cloud Storage SPI & HTTP Range Request SeekableByteChannel |
+
+---
+
+## The Fluent Read & Write API
+
+### Reading Files
+
+```java
+// Automatic detection or explicit format call
+CupOfTea df1 = CupOfTea.read().csv("data.csv");
+CupOfTea df2 = CupOfTea.read().json("data.json");
+CupOfTea df3 = CupOfTea.read().excel("data.xlsx");
+CupOfTea df4 = CupOfTea.read().parquet("data.parquet");
+
+// Cloud Object Storage & HTTP Range Requests (via cupoftea-storage)
+CupOfTea dfS3 = CupOfTea.read().csv("s3://my-bucket/data.csv");
+CupOfTea dfParquetGcs = CupOfTea.read().parquet("gs://analytics-bucket/events.parquet");
+CupOfTea dfHttp = CupOfTea.read().parquet("https://cdn.example.com/large_dataset.parquet");
+
+// Generic format invocation with options
+CupOfTea df5 = CupOfTea.read()
+    .format("csv")
+    .option("separator", ";")
+    .load("data.csv");
+```
+
+### Writing Files
+
+```java
+df.write().csv("output.csv");
+df.write().json("output.json");
+df.write().parquet("output.parquet");
+df.write().yaml("output.yaml");
+```
+
+---
+
+## Implementing a Custom Format Provider
+
+You can add support for proprietary or new file formats without modifying CupOfTea's core codebase!
+
+Simply implement `FormatReader` and/or `FormatWriter`:
+
+```java
+package com.example;
+
+import com.cupoftea.spi.FormatReader;
+import com.cupoftea.spi.ReadOptions;
+import com.cupoftea.table.interfaces.IDataFrame;
+
+public class MyCustomReader implements FormatReader {
+    @Override
+    public String format() {
+        return "custom";
+    }
+
+    @Override
+    public IDataFrame read(ReadOptions options) {
+        // read file or input stream from options.getFile()
+        // return populated IDataFrame
+    }
+}
+```
+
+Register your implementation in `META-INF/services/com.cupoftea.spi.FormatReader`.
+CupOfTea will discover it automatically on classpath initialization.
+
+================================================================================
+SOURCE: docs/formats/csv.md (CSV Format)
+================================================================================
+
+# CSV Module (`cupoftea-csv`)
+
+The `cupoftea-csv` module handles high-performance delimited text ingestion and egress.
+Starting in **v0.16.0** (and accelerated with SIMD in **v0.17.0**), CupOfTea features a native multithreaded chunk-based reader (`FastCsvReader`) with hardware-accelerated SIMD structural scanning (`SimdCsvScanner`), direct byte-level parsing, NIO memory-mapping, zero intermediate `String[]` allocations, and transparent fallback to [OpenCSV](https://opencsv.sourceforge.net/) for complex legacy quoting.
+
+---
+
+## 📦 Dependency
+
+```xml
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-csv</artifactId>
+    <version>0.36.0</version>
+</dependency>
+```
+
+---
+
+## ⚡ High-Performance Parallel & SIMD Ingestion (`FastCsvReader`)
+
+By default, CupOfTea uses its native chunked parallel CSV reader:
+- **Two-Stage SIMD Structural Scanner (`SimdCsvScanner`):** Uses the Java Vector API (`jdk.incubator.vector.ByteVector`, e.g., AVX-512, AVX2, or ARM NEON) with 4× loop unrolling, branchless parallel prefix-XOR quote parity resolution, and `TZCNT`/`BLSR` bit-scanning intrinsics to locate field and row boundaries at multi-GB/s throughput. Automatically falls back to the scalar byte scanner if the Vector API incubator module is not enabled at runtime.
+- **Zero/Low Allocation:** Primitives (`int`, `long`, `double`, `float`, `boolean`) are parsed directly from raw byte buffers without intermediate `String` or boxing object creation.
+- **Multithreaded Chunking:** Byte offsets are partitioned across available CPU cores via `ForkJoinPool.commonPool()` with quote-parity-aware chunk boundary alignment.
+- **NIO Memory-Mapping:** Uses `FileChannel` and `MappedByteBuffer` with L2-cache-resident windowed SIMD scanning for large files to maximize OS page cache throughput without humongous heap allocations.
+- **Direct UTF-8 Byte Streaming:** Streams string column chunks directly as contiguous UTF-8 byte buffers (`byte[] values`, `int[] offsets`) and concatenates them in parallel into Arrow-style `StringColumnVector` buffers without materializing intermediate `java.lang.String` objects.
+
+### Enabling Hardware SIMD Acceleration
+
+To unlock hardware SIMD vectorization (`ByteVector.SPECIES_PREFERRED`) at runtime, pass the incubator vector module flag to the JVM:
+
+```bash
+java --add-modules jdk.incubator.vector -jar your-app.jar
+```
+
+You can inspect runtime SIMD support programmatically via `SimdDetector`:
+
+```java
+import com.cupoftea.csv.fast.SimdDetector;
+
+boolean supported = SimdDetector.isSupported();
+String species = SimdDetector.getSpeciesDescription(); // e.g. "Species[byte, 16, S_128_BIT]" or "Species[byte, 32, S_256_BIT]"
+```
+
+### Basic Ingestion
+
+```java
+CupOfTea df = CupOfTea.read().csv("data/customers.csv");
+```
+
+---
+
+## 🌊 Out-of-Core Streaming & Lazy Evaluation (`CupOfTea.scan().csv(...)`)
+
+For datasets larger than physical RAM (such as the **One Billion Row Challenge (1BRC)** with 1 billion rows / ~14 GB), in-memory materialization causes excessive heap allocation and GC thrashing.
+
+Starting in **v0.19.0**, CupOfTea supports out-of-core lazy streaming evaluation via `CupOfTea.scan().csv(...)`:
+
+```java
+import com.cupoftea.CupOfTea;
+import com.cupoftea.table.Aggregation;
+import com.cupoftea.table.Schema;
+
+// 1BRC query: 1 billion rows evaluated with compact running aggregates in memory-mapped chunks
+CupOfTea result = CupOfTea.scan()
+    .delimiter(';')
+    .hasHeaders(false)
+    .schema(Schema.builder()
+        .add("station", String.class)
+        .add("temperature", Double.class)
+        .build())
+    .csv("measurements.txt")
+    .groupBy("station")
+    .agg(
+        Aggregation.MIN.of("temperature", "min"),
+        Aggregation.MEAN.of("temperature", "mean"),
+        Aggregation.MAX.of("temperature", "max")
+    )
+    .collect()
+    .orderBy("station");
+```
+
+Key features:
+- **Memory-Mapped Partition Streaming:** Chunks are memory-mapped on demand without materializing the full dataset into heap memory.
+- **Zero-Allocation Group Aggregation:** Evaluates running statistics (`min`, `mean`, `max`, `sum`, `count`, `first`, `last`, `std`, `var`) using compact primitive arrays and cache-friendly open-addressing string hash tables.
+- **Lazy Pipeline Operations:** Supports stream filtering (`filter`), early projection (`select`, `drop`), early limits (`limit`, `head`), and out-of-core counting (`count()`).
+- **Multi-Core Parallel Execution:** Slices are processed in parallel across available CPU cores via `ForkJoinPool` and reduced into the final result DataFrame upon calling `.collect()`.
+
+### Advanced Options & Configuration
+
+You can configure delimiters, header presence, null string tokens, schema parsing, and toggle the fast parallel engine or SIMD scanner:
+
+```java
+import com.cupoftea.importers.configurations.CSVImporterConfiguration;
+import com.cupoftea.table.Schema;
+
+// Option 1: Fluent options
+CupOfTea df = CupOfTea.read()
+    .option("separator", ";")
+    .option("quoteChar", "\"")
+    .option("hasHeaders", true)
+    .csv("data/customers.csv");
+
+// Option 2: Typed configuration object
+CSVImporterConfiguration config = new CSVImporterConfiguration();
+config.setDelimiter(';');
+config.setHasHeaders(true);
+config.setFastEngine(true);  // Enabled by default
+config.setSimdEnabled(true); // Enabled by default (uses SIMD when available)
+config.setNaStrings(Set.of("NA", "N/A", "null", "EMPTY"));
+config.setPreserveEmptyStrings(true);
+
+CupOfTea df2 = CupOfTea.read()
+    .option("configuration", config)
+    .csv("data/customers.csv");
+```
+
+---
+
+## ✍️ Writing CSV Files
+
+```java
+import com.cupoftea.exporters.configurations.CSVExporterConfiguration;
+
+// Simple export
+df.write().csv("output/result.csv");
+
+// Export with custom settings
+CSVExporterConfiguration exportConfig = new CSVExporterConfiguration();
+exportConfig.setSeparator(';');
+exportConfig.setIncludeHeaders(true);
+
+df.write()
+    .option("configuration", exportConfig)
+    .csv("output/result_custom.csv");
+```
+
+================================================================================
+SOURCE: docs/formats/parquet.md (Parquet Format)
+================================================================================
+
+# Parquet Module (`cupoftea-parquet`)
+
+The `cupoftea-parquet` module integrates [Apache Parquet](https://parquet.apache.org/) columnar storage. This is ideal for large analytical datasets, data lake pipelines, and interoperability with tools like Apache Spark, DuckDB, PyArrow, Arrow2, or AWS Athena.
+
+---
+
+## Dependency
+
+```xml
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-parquet</artifactId>
+    <version>0.36.0</version>
+</dependency>
+```
+
+---
+
+## Reading Parquet Files
+
+```java
+CupOfTea df = CupOfTea.read().parquet("lake/events.parquet");
+df.head(10).print();
+```
+
+`ParquetImporter` decodes Parquet logical types back into native CupOfTea column types:
+- `DATE` → `LocalDate`
+- `TIMESTAMP` (`isAdjustedToUTC = false`) → `LocalDateTime`
+- `TIMESTAMP` (`isAdjustedToUTC = true`) → `Instant`
+- `DECIMAL` → `BigDecimal`
+
+---
+
+## Writing Parquet Files
+
+### Default Write (Backward-Compatible)
+
+```java
+df.write().parquet("lake/processed_events.parquet");
+```
+
+Default settings preserve backward compatibility:
+- **Compression**: `SNAPPY`
+- **Writer version**: `PARQUET_1_0`
+- **Dictionary encoding**: `true`
+- **Arrow schema footer (`ARROW:schema`)**: `false` (not emitted)
+- **String Arrow type**: `utf8` (`stringAsLargeUtf8 = false`)
+
+### Parquet Write Configuration
+
+Use `ParquetWriteConfiguration` to configure compression (including `ZSTD` and compression level), Parquet 2.x writer version, page/row-group sizing, extra footer metadata, and embedded `ARROW:schema` metadata:
+
+```java
+ParquetWriteConfiguration conf = ParquetWriteConfiguration.builder()
+        .compression(ParquetWriteConfiguration.Compression.ZSTD)
+        .compressionLevel(3)
+        .writerVersion(ParquetWriteConfiguration.WriterVersion.PARQUET_2_0)
+        .dictionaryEncoding(true)
+        .pageSize(64 * 1024)
+        .rowGroupSize(128L * 1024 * 1024)
+        .emitArrowSchema(true)
+        .stringAsLargeUtf8(true)
+        .extraMetadata("pipeline.contract", "rcm-v1")
+        .build();
+
+df.write().option("configuration", conf).parquet("lake/processed_events.parquet");
+// or:
+df.write().parquet("lake/processed_events.parquet", conf);
+```
+
+### Streaming & Eager Parity
+
+Streaming writes (`ParquetStreamingWriter` / `BatchSink`) and eager writes (`ParquetExporter`) share the same code path for logical type mapping, compression codec/level, writer version, page/row-group sizing, and `ARROW:schema` / extra footer metadata. On-disk layout is contract-identical between both paths (modulo row-group boundaries, where streaming writes one row group per batch):
+
+```java
+// Streaming via LazyDataFrameWriter
+CupOfTea.scan()
+        .batchSize(10_000)
+        .resultSet(rs)
+        .write()
+        .parquet("lake/processed_events.parquet", conf);
+
+// Or via sinkParquet / sinkTo
+CupOfTea.scan()
+        .parquet("lake/raw.parquet")
+        .leftJoin(totals, "grp")
+        .sinkParquet("lake/enriched.parquet", conf);
+```
+
+### Streaming write lifecycle
+
+Streaming Parquet sinks follow a deterministic lifecycle:
+
+1. **`open`**: `StreamingFormatWriter.open(WriteOptions)` initializes `ParquetColumnarBatchConsumer` (or `ParquetAppender` for multi-file `concat`). The target file is created lazily on the first non-empty batch (or on `finish()` when an explicit `Schema` is configured).
+2. **`writeBatch*`**: Each non-empty `CupOfTea` batch is written as a Parquet row group. Subsequent batches must match the schema established by the first batch or configured `Schema`. If a `ProgressListener` is configured via `option("progress", listener)`, it is invoked after each batch (or every `progressIntervalBatches` batches) with `WriteProgress(rowsWritten, batchesWritten, bytesEstimate, filesWritten, finished=false)`.
+3. **`finish`**: Writes the Parquet footer (including `ARROW:schema` and extra metadata), closes the underlying `ParquetFileWriter`, and emits a final `WriteProgress(..., finished=true)` notification.
+4. **`close`**: Idempotent resource cleanup.
+
+**Error paths & cleanup policy:**
+- If `writeBatch`, `finish`, or `concat` fails (I/O error, codec failure, schema mismatch, or listener abort), resources are closed immediately **without** writing a Parquet footer, and the incomplete output file is **deleted by default** so no truncated or unreadable Parquet file is left on disk.
+- Pass `.option("keepPartialOnFailure", true)` (or `WriteOptions.builder().keepPartialOnFailure(true)`) to retain the partial file for debugging; the file will still not be closed as a valid Parquet file.
+- Calling `BatchSink.close()` after a failure is a safe, idempotent no-op.
+- I/O failures surface as `StreamingWriteException` (an `IOException` subclass; wrapped in `ExportException` by `sinkTo` / `concat`) carrying `getRowsCommitted()`, `getBatchesCommitted()`, and `getPartIndex()` (for `concat`) so callers can decide between retry and poison-pill handling.
+
+```java
+WriteOptions options = WriteOptions.builder()
+        .file(outFile)
+        .option("configuration", conf)
+        .option("progress", (ProgressListener) p ->
+                metrics.gauge("parquet.rows", p.rowsWritten()))
+        .option("progressIntervalBatches", 10) // optional, defaults to 1
+        .build();
+
+CupOfTea.scan()
+        .batchSize(10_000)
+        .parquet(inFile)
+        .sinkTo(new ParquetStreamingWriter(), options);
+```
+
+---
+
+## Type Mapping & Arrow Metadata
+
+| CupOfTea `DataType` | Java Class | Parquet Physical & Logical Type | Arrow Type (when `emitArrowSchema(true)`) |
+|---|---|---|---|
+| `STRING` / `CATEGORICAL` | `String` / `Categorical` | `BINARY` (`STRING` / `UTF8`) | `utf8` (or `large_utf8` if `stringAsLargeUtf8(true)`) |
+| `BOOLEAN` | `Boolean` / `boolean` | `BOOLEAN` | `bool` |
+| `INT` | `Integer` / `int` | `INT32` | `int32` |
+| `LONG` | `Long` / `long` | `INT64` | `int64` |
+| `FLOAT` | `Float` / `float` | `FLOAT` | `float32` |
+| `DOUBLE` | `Double` / `double` | `DOUBLE` | `float64` |
+| `DATE` | `LocalDate` | `INT32` (`DATE`, days since epoch) | `date32` |
+| `DATETIME` | `LocalDateTime` | `INT64` (`TIMESTAMP(MICROS, isAdjustedToUTC=false)`) | `timestamp[us]` (no TZ) |
+| `INSTANT` | `Instant` | `INT64` (`TIMESTAMP(MICROS, isAdjustedToUTC=true)`) | `timestamp[us, tz=UTC]` |
+| `DECIMAL` | `BigDecimal` | `FIXED_LEN_BYTE_ARRAY(16)` (`DECIMAL(precision, scale)`) | `decimal128(precision, scale)` |
+
+> **Decimal precision & scale**: By default, `precision` is `38` and `scale` is inferred as the maximum scale across non-null values in the column (falling back to `10` if all values are null), or can be fixed via `.decimalPrecision(...)` and `.decimalScale(...)`.
+
+---
+
+## JDBC → Typed Parquet Notes
+
+When extracting from JDBC with `cupoftea-sql`:
+
+```java
+CupOfTea df = CupOfTea.read().sql(connection, "SELECT * FROM claims");
+df.write().parquet("claims.parquet", conf);
+```
+
+`SqlTypeMapping` maps JDBC `DATE`, `TIMESTAMP`, `TIMESTAMP_WITH_TIMEZONE`, `BIGINT`, `BIT`/`BOOLEAN`, `DECIMAL`, and unsigned `INTEGER` (promoted to `LONG`) into typed CupOfTea columns automatically.
+
+**Dialect caveats:**
+- **MySQL `TINYINT(1)`**: Connector/J reports `TINYINT(1)` as `Types.BIT` (`BOOLEAN`) by default (`tinyInt1isBit=true`). Pass `tinyInt1isBit=false` in the JDBC URL if numeric values are desired.
+- **MySQL zero-dates (`0000-00-00`)**: Configure `zeroDateTimeBehavior=CONVERT_TO_NULL` in the JDBC URL so invalid zero-dates map to `null` instead of throwing `SQLException`.
+
+---
+
+## Columnar Export Hooks (`ColumnarBatchConsumer`)
+
+> **Prefer columnar sink; row `getRow` is for random access / small data.**
+
+When integrating with custom Parquet writers, external sinks, or batch pipelines, avoid iterating `df.getRow(i)` and materializing per-row `SimpleGroup` / `Row` objects. Instead, consume unboxed `ColumnVector`s directly via `ColumnarBatchConsumer` (`@ApiStatus.Experimental`):
+
+```java
+ParquetWriteConfiguration conf = ParquetWriteConfiguration.builder()
+        .compression(ParquetWriteConfiguration.Compression.ZSTD)
+        .writerVersion(ParquetWriteConfiguration.WriterVersion.PARQUET_2_0)
+        .emitArrowSchema(true)
+        .build();
+
+try (ParquetColumnarBatchConsumer sink = ParquetColumnarBatchConsumer.open(new File("out.parquet"), conf)) {
+    // From an existing CupOfTea batch:
+    df.consumeColumnar(sink);
+
+    // Or directly from Schema + List<ColumnVector> without row materialization:
+    sink.accept(schema, vectors, rowCount);
+    sink.finish();
+}
+```
+
+Custom sinks managing their own `ParquetFileWriter` (e.g., custom `OutputFile` implementations) can also reuse the built-in vector-to-page-store encoder directly:
+
+```java
+ParquetExporter.writeRowGroup(schema, vectors, rowCount, parquetSchema, conf, fileWriter);
+```
+
+### Benchmark Note: Vector Path vs. Row-wise `SimpleGroup`
+
+Measured on a wide synthetic frame (**99 columns** — 33 `DATE`, 33 `STRING`, 33 `DOUBLE` — × **20,000 rows** = 1.98M cells) in `ParquetColumnarExportTest`:
+
+| Export Path | Elapsed Time | Speedup |
+|---|---|---|
+| Row-wise `df.getRow(i)` → `SimpleGroup` (`ExampleParquetWriter`) | ~4,592 ms | 1.0× |
+| Columnar vector path (`ParquetColumnarBatchConsumer`) | ~198 ms | **~23.2×** |
+
+================================================================================
+SOURCE: docs/formats/sql.md (SQL / JDBC Format)
+================================================================================
+
+# SQL / JDBC (`cupoftea-sql`)
+
+`cupoftea-sql` provides eager (`CupOfTea.read().sql(...)`) and lazy streaming (`CupOfTea.scan().resultSet(rs)`) ingestion from JDBC `ResultSet`s, `Connection`s, and `DataSource`s with a documented, dialect-aware `ResultSetMetaData -> Schema` contract.
+
+---
+
+## Lazy Streaming & Stable Schema
+
+`LazyCupOfTea.getSchema()` resolves and freezes the `Schema` directly from `ResultSetMetaData` before any rows are read or spilled—even on empty `ResultSet`s:
+
+```java
+SqlScanOptions opts = SqlScanOptions.builder()
+    .dialect(SqlDialect.MYSQL)
+    .mapTinyInt1ToBoolean(true)
+    .build();
+
+LazyCupOfTea lazy = CupOfTea.scan()
+    .batchSize(65_536)
+    .option("sql", opts) // or .resultSet(rs, opts)
+    .resultSet(rs);
+
+Schema schema = lazy.getSchema(); // stable before first batch write
+CupOfTea df = lazy.collect();
+```
+
+### Explicit Schema Override
+
+You can pass an explicit `Schema` via `CupOfTea.scan().schema(schema).resultSet(rs)` or `SqlScanOptions.builder().schema(schema)`.
+`SqlTypeMapping.resolveSchema(...)` validates every column against `ResultSetMetaData` before scanning:
+
+- Missing columns fail immediately with `ImportException`.
+- Incompatible type overrides (for example `VARCHAR -> INT` or `DATE -> DOUBLE`) fail immediately with `ImportException`.
+- Compatible coercions (for example `INT -> LONG`, `DECIMAL -> DOUBLE`, `DATE -> DATETIME`, `TINYINT -> BOOLEAN`) are applied during extraction.
+
+---
+
+## JDBC -> CupOfTea Type Mapping Matrix
+
+| JDBC `java.sql.Types` / Type Name | `DataType` | Java Class | Notes |
+| :--- | :--- | :--- | :--- |
+| `BOOLEAN` | `BOOLEAN` | `Boolean` | Standard boolean |
+| `BIT` (width `<= 1`) | `BOOLEAN` | `Boolean` | Single-bit boolean |
+| `BIT(n)` (`1 < n <= 64`) | `LONG` | `Long` | Multi-bit bitfield |
+| `TINYINT(1)` / `BOOL` | `BOOLEAN` or `INT` | `Boolean` / `Integer` | `BOOLEAN` when `mapTinyInt1ToBoolean` is enabled (default `true` for `SqlDialect.MYSQL`, `false` otherwise) |
+| `TINYINT` (width `> 1`), `SMALLINT` | `INT` | `Integer` | Signed 8/16-bit integers |
+| `INTEGER` (signed) | `INT` | `Integer` | Standard 32-bit integer |
+| `INTEGER UNSIGNED` / `INT UNSIGNED` | `LONG` | `Long` | Widened when `mapUnsignedToWiderType` is `true` (default) |
+| `BIGINT` (signed) | `LONG` | `Long` | Standard 64-bit integer |
+| `BIGINT UNSIGNED` | `DECIMAL` | `BigDecimal` | Widened when `mapUnsignedToWiderType` is `true` (default) |
+| `FLOAT`, `REAL` | `FLOAT` | `Float` | 32-bit floating point |
+| `DOUBLE` | `DOUBLE` | `Double` | 64-bit floating point |
+| `DECIMAL`, `NUMERIC` | `DECIMAL` | `BigDecimal` | Exact fixed-point decimal |
+| `DATE` | `DATE` | `LocalDate` | Stored directly as `LocalDate` (no `toString()`) |
+| `TIMESTAMP` | `DATETIME` | `LocalDateTime` | Stored directly as `LocalDateTime` (no `toString()`) |
+| `TIMESTAMP_WITH_TIMEZONE` | `INSTANT` | `Instant` | Stored directly as `Instant` |
+| `TIME`, `TIME_WITH_TIMEZONE` | `STRING` | `String` | Formatted time string |
+| `CHAR`, `VARCHAR`, `LONGVARCHAR`, `NCHAR`, `NVARCHAR`, `LONGNVARCHAR`, `CLOB`, `NCLOB`, `SQLXML`, `ROWID` | `STRING` | `String` | Character / text types |
+| `OTHER` (`uuid`, `json`, `jsonb`, `inet`, `cidr`, `citext`) | `STRING` | `String` | PostgreSQL / H2 textual extension types |
+| `BINARY`, `VARBINARY`, `LONGVARBINARY`, `BLOB`, `ARRAY`, other | `OBJECT` | `Object` | Raw object / binary |
+
+---
+
+## Dialect Controversies & Edge Cases
+
+### MySQL `TINYINT(1)` vs `TINYINT(n)`
+- MySQL represents `BOOLEAN` / `BOOL` as `TINYINT(1)`.
+- With `SqlDialect.MYSQL`, `mapTinyInt1ToBoolean` defaults to `true` (matching precision `1`, display size `1`, or type name `TINYINT(1)`/`BOOL`/`BOOLEAN`).
+- Set `.mapTinyInt1ToBoolean(false)` if your schema uses `TINYINT(1)` for small integers `0..9`.
+
+### MySQL Unsigned Integer Widths
+- `INT UNSIGNED` (`0..4,294,967,295`) overflows signed 32-bit `Integer`, and `BIGINT UNSIGNED` (`0..2^64-1`) overflows signed 64-bit `Long`.
+- With `mapUnsignedToWiderType(true)` (default), `SqlTypeMapping` checks `ResultSetMetaData.isSigned(col)` and `UNSIGNED` type names, widening `INT UNSIGNED -> LONG` and `BIGINT UNSIGNED -> DECIMAL`.
+
+### MySQL Zero-Dates (`0000-00-00`)
+- MySQL Connector/J throws a `SQLException` (`"Zero date value prohibited"`) on `0000-00-00` when `zeroDateTimeBehavior=EXCEPTION`.
+- `SqlScanOptions.zeroDateBehavior` defaults to `ZeroDateBehavior.CONVERT_TO_NULL` (returning `null` instead of failing the extract), and can be switched to `ZeroDateBehavior.EXCEPTION` for strict validation.
+
+### Nullability
+- By default (`inferNullability(true)`), `Column.nullable()` is `false` only when `ResultSetMetaData.isNullable(i) == ResultSetMetaData.columnNoNulls`. Both `columnNullable` and `columnNullableUnknown` map to `nullable = true`.
+
+================================================================================
+SOURCE: docs/formats/json.md (JSON Format)
+================================================================================
+
+# JSON Module (`cupoftea-json`)
+
+The `cupoftea-json` module provides high-performance zero-DOM streaming ingestion and lazy evaluation for JSON and NDJSON / JSON Lines datasets via [Jackson Databind](https://github.com/FasterXML/jackson).
+
+---
+
+## 📦 Dependency
+
+```xml
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-json</artifactId>
+    <version>0.36.0</version>
+</dependency>
+```
+
+---
+
+## 📖 Reading JSON Files (Streaming & Zero DOM Allocations)
+
+The JSON reader parses tabular JSON tokens directly into typed `ColumnVector` instances without building intermediate DOM structures (`JsonNode` or `Map<String, Object>`):
+
+```json
+[
+  {"id": 1, "name": "Ada Lovelace", "score": 98.4},
+  {"id": 2, "name": "Alan Turing", "score": 99.1}
+]
+```
+
+### Ingestion Example
+
+```java
+CupOfTea df = CupOfTea.read().json("records.json");
+```
+
+---
+
+## ⚡ Lazy Scanning & NDJSON / JSON Lines (`scanJson`)
+
+For out-of-core and large JSON or NDJSON / JSON Lines files, `CupOfTea.scan().json(...)` and `CupOfTea.scanJson(...)` provide lazy evaluation with projection pushdown, limit pushdown, and parallel chunked partition processing:
+
+```java
+// Lazy streaming query with projection pushdown and group-by aggregation
+CupOfTea summary = CupOfTea.scanJson("large_events.jsonl")
+    .select("user_id", "category", "amount")
+    .groupBy("category")
+    .agg(Aggregations.sum("amount").as("total_spent"), Aggregations.count("user_id").as("event_count"))
+    .collect();
+```
+
+---
+
+## ✍️ Writing JSON Files
+
+Export the contents of your DataFrame to a formatted JSON array or NDJSON lines:
+
+```java
+// Standard compact or pretty JSON
+df.write().json("output/records.json");
+
+// NDJSON / JSON Lines
+JsonExporterConfiguration config = JsonExporterConfiguration.builder()
+    .mode(JsonExporterConfiguration.Mode.LINES);
+df.write().json("output/records.jsonl", config);
+```
+
+================================================================================
+SOURCE: docs/formats/storage.md (Cloud Object Storage)
+================================================================================
+
+# Cloud Object Storage (S3, GCS, Azure Blob, HTTP)
+
+The `cupoftea-storage` module provides direct integration with Cloud Object Storage systems and HTTP endpoints, allowing seamless reading and writing of DataFrames without downloading multi-gigabyte files locally.
+
+---
+
+## 🚀 Key Capabilities
+
+- **Unified Cloud URI Resolution**: Direct support for standard storage URIs (`s3://`, `gs://`, `abfss://`, `https://`).
+- **Selective Parquet Byte-Range Reads**: Reads remote Parquet footers and metadata selectively using `RFC 7233 / 9110 HTTP Range Requests` via `SeekableByteChannel`, avoiding full-file transfers.
+- **Streaming Egress**: Stream data directly to cloud object stores on `df.write().csv(...)`, `df.write().parquet(...)`, etc.
+- **Pluggable SPI Architecture**: Extensible `StorageFileSystem` provider interface discovered via `java.util.ServiceLoader`.
+- **Local Testing & Mocking**: Built-in in-memory object simulation and endpoint overrides for MinIO, LocalStack, Azurite, and fake-gcs-server.
+
+---
+
+## 📦 Supported Schemes
+
+| Provider | URI Schemes | Description |
+| :--- | :--- | :--- |
+| **Amazon S3** | `s3://`, `s3a://`, `s3n://` | AWS S3 buckets and S3-compatible stores (e.g., MinIO, Ceph). |
+| **Google Cloud Storage** | `gs://`, `gcs://` | Google Cloud Storage buckets. |
+| **Azure Blob / ADLS Gen2** | `abfs://`, `abfss://`, `wasb://`, `wasbs://` | Azure Blob Storage & Azure Data Lake Storage Gen2. |
+| **HTTP / HTTPS** | `http://`, `https://` | Web servers and pre-signed cloud download URLs with byte-range requests. |
+
+---
+
+## 💻 Installation
+
+Add `cupoftea-storage` alongside `cupoftea-core` and your desired format modules:
+
+### Maven
+```xml
+<dependency>
+    <groupId>io.github.cupoftea-labs</groupId>
+    <artifactId>cupoftea-storage</artifactId>
+    <version>0.36.0</version>
+</dependency>
+```
+
+### Gradle
+```groovy
+implementation 'io.github.cupoftea-labs:cupoftea-storage:0.36.0'
+```
+
+---
+
+## 📖 Usage Examples
+
+### 1. Reading from Cloud Object Storage
+
+```java
+import com.cupoftea.CupOfTea;
+
+// Read CSV directly from S3
+CupOfTea s3Df = CupOfTea.read().csv("s3://analytics-bucket/raw/data.csv");
+
+// Read Parquet with selective byte-range seeks from Google Cloud Storage
+CupOfTea gcsDf = CupOfTea.read().parquet("gs://data-lake/transactions/year=2026/data.parquet");
+
+// Read from an Azure Blob Storage container
+CupOfTea azureDf = CupOfTea.read().csv("abfss://sales@account.dfs.core.windows.net/orders.csv");
+
+// Read from a pre-signed HTTPS URL with random-access range requests
+CupOfTea httpDf = CupOfTea.read().parquet("https://storage.googleapis.com/public-datasets/sample.parquet");
+```
+
+### 2. Writing to Cloud Object Storage
+
+```java
+CupOfTea df = CupOfTea.read().records(users);
+
+// Stream CSV to Amazon S3
+df.write().csv("s3://analytics-bucket/exports/users.csv");
+
+// Export to Google Cloud Storage
+df.write().csv("gs://data-lake/exports/users.csv");
+```
+
+### 3. Local Simulation & MinIO / LocalStack Testing
+
+For integration testing or local dev setups (such as MinIO or Azurite), you can override endpoints or populate mock objects:
+
+```java
+import com.cupoftea.storage.cloud.CloudStorageFileSystem;
+
+// Point S3 requests to a local MinIO instance
+CloudStorageFileSystem.setEndpointOverride("s3", "http://localhost:9000");
+
+// Or clear simulated objects after unit tests
+CloudStorageFileSystem.clearMockObjects();
+```
+
+---
+
+## 🧩 Implementing a Custom StorageFileSystem
+
+To add support for a custom storage protocol (e.g. SFTP, HDFS, or proprietary APIs), implement `StorageFileSystem` and register it in `META-INF/services/com.cupoftea.storage.StorageFileSystem`:
+
+```java
+package my.company.storage;
+
+import com.cupoftea.storage.StorageFileSystem;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URI;
+import java.nio.channels.SeekableByteChannel;
+
+public class SftpStorageFileSystem implements StorageFileSystem {
+
+    @Override
+    public boolean supports(String scheme) {
+        return "sftp".equalsIgnoreCase(scheme);
+    }
+
+    @Override
+    public InputStream openInputStream(URI uri) { /* ... */ }
+
+    @Override
+    public OutputStream openOutputStream(URI uri) { /* ... */ }
+
+    @Override
+    public SeekableByteChannel openSeekable(URI uri) { /* ... */ }
+
+    @Override
+    public long size(URI uri) { /* ... */ }
+
+    @Override
+    public boolean exists(URI uri) { /* ... */ }
+}
+```

@@ -1,0 +1,87 @@
+# CupOfTea
+
+> Lightweight, modular, high-performance columnar DataFrame library for Java 17+ with a pandas-inspired fluent API, primitive columnar storage, first-class missing-value (`NA`) semantics, lazy streaming I/O, and zero-bloat SPI modularity.
+
+- Docs Site: https://cupoftea-labs.github.io/cupoftea/
+- Full LLM Context: https://cupoftea-labs.github.io/cupoftea/llms-full.txt
+- Repository: https://github.com/cupoftea-labs/cupoftea
+- Maven Central Group ID: `io.github.cupoftea-labs` (latest stable release: `0.36.0`)
+- Minimum Runtime: Java 17 LTS (tested on Java 17, 21, 25)
+- License: Apache-2.0
+
+## Key Constraints & Semantics
+
+- **Primary Class**: `com.cupoftea.CupOfTea` is the main DataFrame facade (implements `com.cupoftea.table.interfaces.IDataFrame`).
+- **Mutation Modes**: Default is `MutationMode.IN_PLACE` (mutates in-place for performance). Always call `.copy()` before branching, or call `.asCopyOnWrite()` to switch to `MutationMode.COPY_ON_WRITE`.
+- **Missing Values (`NA`)**: `null`, `NA.NA`, and `Double.NaN` are missing; empty string `""` is a valid present string. Prefer `row.isNA("col")`, `NA.isNA(val)`, `df.dropna(...)`, and `df.fillna(...)`.
+- **Exact Decimals**: Use `Schema.DECIMAL` (`java.math.BigDecimal`) for currency or exact fixed-point math, not `Schema.DOUBLE`.
+- **Zero-Boxing Hot Paths**: Access primitive arrays directly via `df.getColumnVector("col")` (`IntColumnVector`, `DoubleColumnVector`, `LongColumnVector`, `StringColumnVector`) or `df.consumeColumnar(ColumnarBatchConsumer)`.
+- **Streaming / Out-of-Core**: Use `CupOfTea.scan()` (`LazyCupOfTea`) for large CSV, Parquet, or JDBC `ResultSet` pipelines with bounded heap.
+
+## Maven Modules (`io.github.cupoftea-labs`)
+
+- `cupoftea-all`: All-in-one bundle (core + all format/plot/sql modules)
+- `cupoftea-core`: Columnar DataFrame engine, `Schema`, `Row`, `GroupBy`, `Aggregations`, Joins, Windows, SPI
+- `cupoftea-csv`: Fast parallel CSV reader (`FastCsvReader`, optional SIMD) & writer
+- `cupoftea-parquet`: Apache Parquet reader, writer, streaming sink (`ParquetColumnarBatchConsumer`), `ParquetAppender` concat
+- `cupoftea-arrow`: Apache Arrow IPC & Feather zero-copy reader/writer
+- `cupoftea-sql`: Eager & lazy JDBC (`ResultSet` / `Connection` / `DataSource`) with dialect-aware `SqlTypeMapping`
+- `cupoftea-json`: Jackson JSON reader/writer
+- `cupoftea-excel`: Apache POI `.xlsx` / `.xls` reader/writer
+- `cupoftea-storage`: Cloud object storage (`s3://`, `gs://`, `abfss://`, `http(s)://` with HTTP Range Requests)
+- `cupoftea-yaml`: SnakeYAML reader/writer
+- `cupoftea-xml`: JDK StAX XML reader/writer
+- `cupoftea-html`: Jsoup HTML table reader
+- `cupoftea-plot`: Declarative Vega-Lite v5 HTML plotting
+- `cupoftea-benchmark`: Isolated OpenJDK JMH benchmarking suite (not for production dependencies)
+
+## Core Types & Packages
+
+- `com.cupoftea.CupOfTea` — Fluent DataFrame facade (`CupOfTea.read()`, `CupOfTea.scan()`, `df.write()`, `df.filter(...)`, `df.groupBy(...)`, `df.asParallel()`, `df.asCopyOnWrite()`, `df.copy()`)
+- `com.cupoftea.MutationMode` — `IN_PLACE` (default) | `COPY_ON_WRITE`
+- `com.cupoftea.table.Schema` — Explicit schema builder (`Schema.of("col", Schema.DOUBLE, ...)`); constants: `INT`, `LONG`, `DOUBLE`, `FLOAT`, `DECIMAL`, `BOOLEAN`, `STRING`, `DATE`, `DATETIME`, `INSTANT`, `OBJECT`
+- `com.cupoftea.table.Row` — Immutable columnar-backed row (`isNA`, `getString`, `getInt`, `getLong`, `getDouble`, `getBigDecimal`, `getLocalDate`, `getLocalDateTime`, `getInstant`)
+- `com.cupoftea.table.NA` — First-class missing value sentinel (`NA.NA`, `NA.isNA(val)`)
+- `com.cupoftea.table.Aggregations` — `count()`, `sum(col)`, `mean(col)`, `min(col)`, `max(col)`, `median(col)`, `quantile(col, q)`, `std(col)`, `var(col)`, `listAgg(col, sep)`
+- `com.cupoftea.table.vector.ColumnVector` — Primitive columnar vectors (`getInt`, `getDouble`, `getLong`, `getString`, `isNull`, `sliceView`, `partition`)
+- `com.cupoftea.lazy.LazyCupOfTea` — Streaming lazy pipeline (`CupOfTea.scan().batchSize(n)...`)
+- `com.cupoftea.parquet.ParquetWriteConfiguration` — ZSTD/Snappy, `PARQUET_2_0`, `emitArrowSchema(true)`, page/row-group sizing
+- `com.cupoftea.sql.SqlScanOptions` & `com.cupoftea.sql.SqlDialect` — Dialect-aware JDBC mapping (`GENERIC`, `MYSQL`, `POSTGRES`, `H2`)
+
+## Getting Started & Recipes
+
+- [Home & Quick Example](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/index.md): Overview, 30-second Maven/Gradle/JBang install, QuickExample, and benchmark summary.
+- [Installation Guide](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/getting-started/installation.md): Maven, Gradle, JBang, and JVM flags for all modules.
+- [Quickstart Tutorial](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/getting-started/quickstart.md): Core DataFrame operations walkthrough.
+- [Atomic Cookbook (Copy-Paste Recipes)](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/getting-started/cookbook.md): Self-contained Java 17+ recipes with explicit imports for CSV→Parquet, GroupBy, NA, JDBC streaming, Joins, Windows, Records, and ColumnVector.
+- [Comparisons & Migration](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/getting-started/comparisons.md): Honest trade-offs vs. Tablesaw, DFLib, DuckDB JDBC, Apache Arrow, and Spark.
+- [AI & LLM Integration](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/getting-started/ai-and-llms.md): Agent rules and `llms.txt` usage.
+
+## Architecture & Core
+
+- [Columnar Engine](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/core/columnar-engine.md): `ColumnVector` memory layout, `BitSet` nulls, AMAC prefetching, zero-boxing access.
+- [Schema & Types](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/core/schema-and-types.md): Data types, type inference, and converters.
+- [Mutation Modes](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/core/mutation-modes.md): `IN_PLACE` vs. `COPY_ON_WRITE` and `.copy()`.
+- [Row & DataFrame API](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/core/dataframe-api.md): `CupOfTea` facade and immutable `Row` accessors.
+- [Indexing (loc & iloc)](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/core/indexing.md): Position and label indexing.
+- [Filtering & Sorting](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/core/filtering-sorting.md): Predicates, `dropna`, `fillna`, and `orderBy`.
+- [GroupBy & Aggregations](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/core/groupby-aggregations.md): Open-addressing `GroupHashTable`, single-pass accumulators, parallel execution.
+- [Null & Missing Value Policy](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/core/null-policy.md): `NA` vs `""`, `java.time`, and `BigDecimal`.
+- [Security, Serialization & JPMS](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/core/security-and-jpms.md): `ErrorSanitizer`, `SerializationSecurity`, parser hardening, and `Automatic-Module-Name`.
+
+## Modules & I/O Formats
+
+- [Overview & SPI](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/formats/overview.md): `ServiceLoader` format discovery and custom `FormatReader`/`FormatWriter`.
+- [CSV](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/formats/csv.md): `FastCsvReader`, SIMD scanning, options.
+- [Parquet](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/formats/parquet.md): `ParquetWriteConfiguration`, streaming sinks, `ARROW:schema`, `ParquetColumnarBatchConsumer`.
+- [SQL / JDBC](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/formats/sql.md): `SqlScanOptions`, `SqlDialect`, JDBC type mapping matrix.
+- [JSON](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/formats/json.md): Jackson streaming and options.
+- [Excel](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/formats/excel.md): Apache POI `.xlsx`/`.xls` ingestion and export.
+- [Cloud Storage](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/formats/storage.md): S3, GCS, Azure Blob, and HTTP Range Requests.
+- [YAML](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/formats/yaml.md) | [XML](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/formats/xml.md) | [HTML](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/formats/html.md)
+
+## Optional
+
+- [Performance & Benchmarks](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/community/benchmarks.md): Reproducible JMH & 1BRC results.
+- [Versioning & Releases](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/community/versioning.md): SemVer 2.0.0 and release policy.
+- [Changelog](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/CHANGELOG.md): Full version history.

@@ -1,3 +1,8 @@
+---
+title: Columnar Engine & Memory Layout — CupOfTea Java DataFrame
+description: Contiguous primitive ColumnVector arrays, BitSet null bitmasks, AMAC software prefetching, and zero-boxing vector access in CupOfTea.
+---
+
 # Columnar Engine & Memory Layout
 
 Traditional Java DataFrame implementations typically represent tables as `List<Map<String, Object>>` or arrays of boxed objects (`Object[]`). While flexible, this approach incurs substantial overhead:
@@ -9,7 +14,7 @@ Traditional Java DataFrame implementations typically represent tables as `List<M
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```mermaid
 classDiagram
@@ -76,7 +81,7 @@ classDiagram
 
 ---
 
-## 🚀 Key Advantages
+## Key Advantages
 
 ### 1. Primitive Contiguous Storage
 - Data is stored in typed Java primitive arrays (`int[]`, `double[]`, `long[]`, `float[]`, `boolean[]`).
@@ -105,7 +110,7 @@ classDiagram
 
 ---
 
-## ⚡ Direct Vector Access
+## Direct Vector Access
 
 The engine exposes typed vector methods directly to eliminate auto-unboxing in hot paths:
 

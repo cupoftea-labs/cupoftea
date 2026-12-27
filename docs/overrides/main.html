@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "CupOfTea",
+    "description": {{ config.site_description | tojson }},
+    "url": {{ config.site_url | tojson }},
+    "codeRepository": {{ config.repo_url | tojson }},
+    "programmingLanguage": "Java",
+    "runtimePlatform": "Java 17+",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "author": {
+      "@type": "Organization",
+      "name": "CupOfTea Labs",
+      "url": "https://github.com/cupoftea-labs"
+    }
+  }
+  </script>
+{% endblock %}

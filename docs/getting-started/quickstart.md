@@ -1,3 +1,8 @@
+---
+title: Quickstart Tutorial — CupOfTea Java DataFrame
+description: Step-by-step introduction to creating DataFrames, reading CSV/Parquet/JSON, NA-safe filtering, indexing, GroupBy aggregations, and exporting in Java 17+.
+---
+
 # Quickstart Tutorial
 
 This tutorial introduces you to the core workflows of **CupOfTea**: creating DataFrames, reading files, filtering, selecting, aggregating, and writing data out.
@@ -53,13 +58,10 @@ CupOfTea custom = CupOfTea.read()
 
 ## 3. Row Filtering
 
-Filter rows using lambda predicates operating on strongly-typed, immutable `Row` objects:
+Filter rows using lambda predicates operating on strongly-typed, immutable `Row` views backed directly by columnar vectors:
 
 ```java
-CupOfTea experienced = df.filter(row -> {
-    Integer age = row.getInt("age");
-    return age != null && age >= 30;
-});
+CupOfTea experienced = df.filter(row -> !row.isNA("age") && row.getInt("age") >= 30);
 
 experienced.print();
 ```
@@ -79,8 +81,8 @@ CupOfTea withoutAge = df.copy().drop("age");
 df.renameColumn("score", "test_score");
 ```
 
-> [!TIP]
-> Notice the use of `.copy()`. By default, CupOfTea operates with mutable builder operations (`IN_PLACE`) for performance. Calling `.copy()` creates an independent snapshot before branching. Alternatively, switch the instance to `COPY_ON_WRITE` mode.
+!!! tip "Mutation Modes"
+    Notice the use of `.copy()`. By default, CupOfTea operates with mutable builder operations (`MutationMode.IN_PLACE`) for performance. Calling `.copy()` creates an independent snapshot before branching. Alternatively, call `df.asCopyOnWrite()` to switch to immutable copy-on-write semantics.
 
 ---
 

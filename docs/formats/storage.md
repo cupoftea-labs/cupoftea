@@ -34,13 +34,13 @@ Add `cupoftea-storage` alongside `cupoftea-core` and your desired format modules
 <dependency>
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-storage</artifactId>
-    <version>0.29.0</version>
+    <version>0.36.0</version>
 </dependency>
 ```
 
 ### Gradle
 ```groovy
-implementation 'io.github.cupoftea-labs:cupoftea-storage:0.29.0'
+implementation 'io.github.cupoftea-labs:cupoftea-storage:0.36.0'
 ```
 
 ---
