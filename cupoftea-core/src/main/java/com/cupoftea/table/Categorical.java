@@ -1,5 +1,8 @@
 package com.cupoftea.table;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.Objects;
 
@@ -69,5 +72,12 @@ public final class Categorical implements Serializable, Comparable<Categorical>,
     @Override
     public String toString() {
         return value;
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        if (this.value == null) {
+            throw new InvalidObjectException("Categorical value cannot be null");
+        }
     }
 }

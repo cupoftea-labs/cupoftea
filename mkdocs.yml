@@ -73,6 +73,7 @@ nav:
       - Filtering & Sorting: core/filtering-sorting.md
       - GroupBy & Aggregations: core/groupby-aggregations.md
       - Null & Missing Value Policy: core/null-policy.md
+      - Security, Serialization & JPMS: core/security-and-jpms.md
   - Modules & IO Formats:
       - Overview & SPI: formats/overview.md
       - CSV: formats/csv.md

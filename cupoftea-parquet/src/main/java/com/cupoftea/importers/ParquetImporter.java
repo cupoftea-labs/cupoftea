@@ -26,6 +26,7 @@ import org.apache.parquet.schema.PrimitiveType;
 
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.ImportException;
+import com.cupoftea.utils.ErrorSanitizer;
 import com.cupoftea.importers.interfaces.IParquetImporter;
 import com.cupoftea.parquet.NioChannelInputFile;
 import com.cupoftea.table.DataFrame;
@@ -69,7 +70,7 @@ public class ParquetImporter implements IParquetImporter {
         if (uri == null) {
             throw new ImportException("URI cannot be null");
         }
-        importFromInputFile(new NioChannelInputFile(uri), uri.toString());
+        importFromInputFile(new NioChannelInputFile(uri), ErrorSanitizer.sanitizeUri(uri));
     }
 
     public void importFromInputFile(final org.apache.parquet.io.InputFile inputFile, final String locationDescription) {

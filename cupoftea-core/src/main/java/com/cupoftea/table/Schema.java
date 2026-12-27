@@ -1,5 +1,8 @@
 package com.cupoftea.table;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -296,6 +299,21 @@ public final class Schema implements Iterable<Column>, Serializable {
 
         public Schema build() {
             return new Schema(columns);
+        }
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        if (this.columns == null || this.columnByName == null) {
+            throw new InvalidObjectException("Schema columns and columnByName cannot be null");
+        }
+        for (Column col : this.columns) {
+            if (col == null || col.columnName() == null) {
+                throw new InvalidObjectException("Schema cannot contain null Column or null column name");
+            }
+        }
+        if (this.columns.size() != this.columnByName.size()) {
+            throw new InvalidObjectException("Schema columns and columnByName sizes do not match");
         }
     }
 }

@@ -94,4 +94,8 @@ public final class NA implements Comparable<Object>, Serializable {
         // NA sorts last (nulls-last)
         return 1;
     }
+
+    private Object readResolve() {
+        return NA;
+    }
 }

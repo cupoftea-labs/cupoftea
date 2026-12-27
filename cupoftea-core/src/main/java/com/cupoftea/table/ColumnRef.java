@@ -1,5 +1,10 @@
 package com.cupoftea.table;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.NotSerializableException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.Objects;
 
@@ -122,5 +127,13 @@ public class ColumnRef implements Serializable {
     @Override
     public String toString() {
         return "ColumnRef(name='" + columnName + "', type=" + (vector.getType() != null ? vector.getType().getSimpleName() : "Object") + ", size=" + vector.size() + ")";
+    }
+
+    private void writeObject(ObjectOutputStream out) throws IOException {
+        throw new NotSerializableException("ColumnRef is a live column view and cannot be serialized");
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException {
+        throw new InvalidObjectException("ColumnRef is a live column view and cannot be deserialized");
     }
 }
