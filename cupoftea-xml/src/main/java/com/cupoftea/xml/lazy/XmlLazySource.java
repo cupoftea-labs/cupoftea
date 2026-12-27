@@ -30,6 +30,7 @@ import javax.xml.stream.XMLStreamReader;
 
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.ImportException;
+import com.cupoftea.utils.ErrorSanitizer;
 import com.cupoftea.importers.configurations.XmlImporterConfiguration;
 import com.cupoftea.lazy.LazySource;
 import com.cupoftea.lazy.PartitionReader;
@@ -203,7 +204,7 @@ public class XmlLazySource implements LazySource {
                 reader.close();
             }
         } catch (Exception e) {
-            throw new ImportException("Failed to inspect XML schema for " + file.getPath() + ": " + e.getMessage(), e);
+            throw new ImportException("Failed to inspect XML schema for " + file.getPath() + ": " + ErrorSanitizer.sanitizeMessage(e.getMessage()), e);
         }
 
         List<Column> cols = new ArrayList<>();
@@ -415,7 +416,7 @@ public class XmlLazySource implements LazySource {
                     }
                 }
             } catch (XMLStreamException e) {
-                throw new IOException("Error while streaming XML: " + e.getMessage(), e);
+                throw new IOException("Error while streaming XML: " + ErrorSanitizer.sanitizeMessage(e.getMessage()), e);
             }
 
             if (rowsInBatch > 0) {

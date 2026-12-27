@@ -16,6 +16,7 @@ import java.util.function.Predicate;
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.CupOfTeaException;
 import com.cupoftea.exceptions.ExportException;
+import com.cupoftea.utils.ErrorSanitizer;
 import com.cupoftea.io.LazyDataFrameWriter;
 import com.cupoftea.spi.BatchSink;
 import com.cupoftea.spi.ScanOptions;
@@ -615,7 +616,7 @@ public class LazyCupOfTea implements LazyDataFrame {
             }
             sink.finish();
         } catch (IOException e) {
-            throw new ExportException("I/O error during lazy streaming sink: " + e.getMessage(), e);
+            throw new ExportException("I/O error during lazy streaming sink: " + ErrorSanitizer.sanitizeMessage(e.getMessage()), e);
         } finally {
             closePartitionsQuietly(partitions);
         }

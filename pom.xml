@@ -6,7 +6,7 @@
 
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-parent</artifactId>
-    <version>0.37.0</version>
+    <version>0.38.0</version>
     <packaging>pom</packaging>
 
     <name>CupOfTea Parent</name>
@@ -343,6 +343,11 @@
                     <configuration>
                         <argLine>--add-opens=java.base/java.nio=ALL-UNNAMED --add-modules=jdk.incubator.vector</argLine>
                     </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>3.4.2</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>

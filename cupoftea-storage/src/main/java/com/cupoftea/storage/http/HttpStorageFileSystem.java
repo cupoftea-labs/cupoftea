@@ -9,6 +9,7 @@ import java.net.URI;
 import java.nio.channels.SeekableByteChannel;
 
 import com.cupoftea.storage.StorageFileSystem;
+import com.cupoftea.utils.ErrorSanitizer;
 
 /**
  * {@link StorageFileSystem} implementation for standard HTTP and HTTPS URIs.
@@ -36,7 +37,7 @@ public class HttpStorageFileSystem implements StorageFileSystem {
 
         int code = conn.getResponseCode();
         if (code >= 400) {
-            throw new IOException("HTTP request failed: " + code + " " + conn.getResponseMessage() + " for " + uri);
+            throw new IOException("HTTP request failed: " + code + " " + ErrorSanitizer.sanitizeMessage(conn.getResponseMessage()) + " for " + ErrorSanitizer.sanitizeUri(uri));
         }
         return conn.getInputStream();
     }
@@ -63,7 +64,7 @@ public class HttpStorageFileSystem implements StorageFileSystem {
 
                 int code = conn.getResponseCode();
                 if (code >= 400) {
-                    throw new IOException("HTTP PUT failed: " + code + " " + conn.getResponseMessage() + " for " + uri);
+                    throw new IOException("HTTP PUT failed: " + code + " " + ErrorSanitizer.sanitizeMessage(conn.getResponseMessage()) + " for " + ErrorSanitizer.sanitizeUri(uri));
                 }
                 conn.disconnect();
             }

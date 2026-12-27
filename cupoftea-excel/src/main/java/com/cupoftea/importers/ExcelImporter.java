@@ -43,6 +43,7 @@ import org.xml.sax.XMLReader;
 
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.ImportException;
+import com.cupoftea.utils.ErrorSanitizer;
 import com.cupoftea.importers.configurations.ExcelImporterConfiguration;
 import com.cupoftea.importers.interfaces.IExcelImporter;
 import com.cupoftea.table.Column;
@@ -402,7 +403,7 @@ public class ExcelImporter implements IExcelImporter {
                 this.dataFrame.setDataFrame(DataFrame.fromVectors(vectors));
             }
         } catch (Exception e) {
-            throw new ImportException("Failed to parse sheet SAX XML: " + e.getMessage(), e);
+            throw new ImportException("Failed to parse sheet SAX XML: " + ErrorSanitizer.sanitizeMessage(e.getMessage()), e);
         }
     }
 

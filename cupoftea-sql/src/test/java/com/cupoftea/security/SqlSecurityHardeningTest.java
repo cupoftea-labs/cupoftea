@@ -168,5 +168,13 @@ class SqlSecurityHardeningTest {
         assertTrue(sanitized.contains("jdbc:postgresql://admin:***@db.local:5432/app"));
         assertTrue(sanitized.contains("password=***"));
         assertTrue(sanitized.contains("token=***"));
+
+        String extended = "jdbc:oracle:thin:scott/tiger@//db:1521/orcl password=\"quoted secret\" Bearer jwt.token.sig\r\nFAKE";
+        String sanitizedExtended = SqlTypeMapping.sanitizeSqlErrorMessage(extended);
+        assertFalse(sanitizedExtended.contains("tiger"));
+        assertFalse(sanitizedExtended.contains("quoted secret"));
+        assertFalse(sanitizedExtended.contains("jwt.token.sig"));
+        assertFalse(sanitizedExtended.contains("\n"));
+        assertTrue(sanitizedExtended.contains("Bearer ***"));
     }
 }

@@ -21,6 +21,7 @@ import com.cupoftea.exceptions.ImportException;
 import com.cupoftea.table.Column;
 import com.cupoftea.table.DataType;
 import com.cupoftea.table.Schema;
+import com.cupoftea.utils.ErrorSanitizer;
 
 /**
  * Dialect-aware mapping between JDBC {@link ResultSetMetaData} / {@link java.sql.Types}
@@ -522,12 +523,7 @@ public final class SqlTypeMapping {
      * from JDBC exception messages before propagating them in CupOfTea exceptions.
      */
     public static String sanitizeSqlErrorMessage(String message) {
-        if (message == null || message.isEmpty()) {
-            return "";
-        }
-        String sanitized = message.replaceAll("(?i)(://[^\\s/@:]+:)[^\\s/@]+@", "$1***@");
-        sanitized = sanitized.replaceAll("(?i)(password|passwd|pwd|secret|token)(\\s*[=:]\\s*)([^;&,\\s\"']+)", "$1$2***");
-        return sanitized;
+        return ErrorSanitizer.sanitizeMessage(message);
     }
 
     /**
@@ -597,7 +593,7 @@ public final class SqlTypeMapping {
             if (opts.getZeroDateBehavior() == SqlScanOptions.ZeroDateBehavior.CONVERT_TO_NULL) {
                 return null;
             }
-            throw new ImportException("Zero date value encountered in JDBC ResultSet: " + e.getMessage(), e);
+            throw new ImportException("Zero date value encountered in JDBC ResultSet: " + sanitizeSqlErrorMessage(e.getMessage()), e);
         }
         throw e;
     }

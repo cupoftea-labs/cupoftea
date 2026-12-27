@@ -10,6 +10,8 @@ import java.nio.channels.ClosedChannelException;
 import java.nio.channels.NonWritableChannelException;
 import java.nio.channels.SeekableByteChannel;
 
+import com.cupoftea.utils.ErrorSanitizer;
+
 /**
  * High-performance {@link SeekableByteChannel} implementation backed by HTTP(S) Range Requests
  * (RFC 7233 / 9110 Range Requests).
@@ -99,7 +101,7 @@ public class HttpRangeSeekableByteChannel implements SeekableByteChannel {
             if (code == 416) { // Range Not Satisfiable -> EOF
                 return new byte[0];
             }
-            throw new IOException("HTTP Range request failed: " + code + " " + conn.getResponseMessage() + " for " + uri);
+            throw new IOException("HTTP Range request failed: " + code + " " + ErrorSanitizer.sanitizeMessage(conn.getResponseMessage()) + " for " + ErrorSanitizer.sanitizeUri(uri));
         }
 
         try (InputStream in = conn.getInputStream()) {

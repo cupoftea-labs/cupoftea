@@ -23,6 +23,7 @@ import com.fasterxml.jackson.core.StreamReadConstraints;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.ImportException;
+import com.cupoftea.utils.ErrorSanitizer;
 import com.cupoftea.spi.FormatReader;
 import com.cupoftea.spi.ReadOptions;
 import com.cupoftea.table.Column;
@@ -81,7 +82,7 @@ public class JsonFormatReader implements FormatReader {
         } catch (ImportException e) {
             throw e;
         } catch (Exception e) {
-            throw new ImportException("Failed to read JSON: " + e.getMessage(), e);
+            throw new ImportException("Failed to read JSON: " + ErrorSanitizer.sanitizeMessage(e.getMessage()), e);
         }
     }
 

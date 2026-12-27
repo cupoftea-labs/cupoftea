@@ -1,5 +1,10 @@
 package com.cupoftea.table;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.NotSerializableException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -142,5 +147,13 @@ public class ILoc implements Serializable {
             return new CupOfTea(df, this.cupOfTea.getMutationMode());
         }
         return new CupOfTea(df);
+    }
+
+    private void writeObject(ObjectOutputStream out) throws IOException {
+        throw new NotSerializableException("ILoc is a live DataFrame view and cannot be serialized");
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException {
+        throw new InvalidObjectException("ILoc is a live DataFrame view and cannot be deserialized");
     }
 }

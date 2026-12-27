@@ -11,6 +11,7 @@ import com.cupoftea.importers.configurations.CSVImporterConfiguration;
 import com.cupoftea.spi.FormatReader;
 import com.cupoftea.spi.ReadOptions;
 import com.cupoftea.storage.StorageRegistry;
+import com.cupoftea.utils.ErrorSanitizer;
 import com.cupoftea.table.interfaces.IDataFrame;
 
 public class CsvFormatReader implements FormatReader {
@@ -50,11 +51,12 @@ public class CsvFormatReader implements FormatReader {
         CSVImporter importer = new CSVImporter(target, config);
 
         if (options.getUri() != null) {
+            String safeUri = ErrorSanitizer.sanitizeUri(options.getUri());
             try (InputStream in = StorageRegistry.requireFileSystem(options.getUri()).openInputStream(options.getUri())) {
-                importer.importFromInputStream(in, options.getUri().toString());
+                importer.importFromInputStream(in, safeUri);
                 return target.getDataFrame();
             } catch (Exception e) {
-                throw new ImportException("Failed to read CSV from storage URI: " + options.getUri(), e);
+                throw new ImportException("Failed to read CSV from storage URI: " + safeUri, e);
             }
         }
 
@@ -62,11 +64,12 @@ public class CsvFormatReader implements FormatReader {
         if (file == null && options.getPath() != null) {
             if (options.getPath().contains("://")) {
                 URI uri = URI.create(options.getPath());
+                String safeUri = ErrorSanitizer.sanitizeUri(uri);
                 try (InputStream in = StorageRegistry.requireFileSystem(uri).openInputStream(uri)) {
-                    importer.importFromInputStream(in, uri.toString());
+                    importer.importFromInputStream(in, safeUri);
                     return target.getDataFrame();
                 } catch (Exception e) {
-                    throw new ImportException("Failed to read CSV from storage URI: " + uri, e);
+                    throw new ImportException("Failed to read CSV from storage URI: " + safeUri, e);
                 }
             }
             file = new File(options.getPath());
