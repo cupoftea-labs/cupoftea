@@ -80,13 +80,17 @@ public class ParquetImporter implements IParquetImporter {
                 .build();
         try (ParquetFileReader reader = ParquetFileReader.open(inputFile, options)) {
             MessageType schema = reader.getFileMetaData().getSchema();
-            int totalRows = (int) reader.getRecordCount();
+            long recordCount = reader.getRecordCount();
+            if (recordCount < 0) {
+                throw new ImportException("Invalid negative record count in Parquet metadata: " + recordCount);
+            }
+            int initialCapacity = (int) Math.min(recordCount, 1_000_000L);
             List<ColumnDescriptor> descriptors = schema.getColumns();
             List<ColumnVector> vectors = new ArrayList<>(descriptors.size());
 
             for (ColumnDescriptor cd : descriptors) {
                 String colName = cd.getPath()[0];
-                vectors.add(createColumnVector(colName, cd, totalRows));
+                vectors.add(createColumnVector(colName, cd, initialCapacity));
             }
 
             PageReadStore rowGroup;
