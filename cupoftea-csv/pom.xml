@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.github.cupoftea-labs</groupId>
         <artifactId>cupoftea-parent</artifactId>
-    <version>0.38.2</version>
+    <version>0.38.3</version>
     </parent>
 
     <artifactId>cupoftea-csv</artifactId>
@@ -15,6 +15,10 @@
 
     <name>CupOfTea CSV</name>
     <description>CSV import/export module powered by OpenCSV.</description>
+
+    <properties>
+        <surefire.jazzer.argLine>-XX:+IgnoreUnrecognizedVMOptions -XX:+EnableDynamicAgentLoading -Djdk.attach.allowAttachSelf=true -Djazzer.instrument=com.cupoftea.**</surefire.jazzer.argLine>
+    </properties>
 
     <dependencies>
         <dependency>
@@ -47,6 +51,11 @@
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.code-intelligence</groupId>
+            <artifactId>jazzer-junit</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

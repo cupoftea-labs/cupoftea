@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Build-time security static analysis (SpotBugs `4.10.5.0` + FindSecBugs `1.14.0`) and continuous parser fuzzing (Jazzer `0.30.0` with JUnit 5) ([#353](https://github.com/cupoftea-labs/cupoftea/issues/353)):
+  - Integrated `spotbugs-maven-plugin` with `findsecbugs-plugin` into Maven `verify` (with security-focused include/exclude filters in `config/spotbugs/security-include.xml` and `config/spotbugs/security-exclude.xml`, skipped in `cupoftea-benchmark`).
+  - Added Jazzer JUnit 5 `@FuzzTest` harnesses and adversarial regression seeds targeting core format parsers (`CsvParserFuzzTest`, `JsonParserFuzzTest`, `XmlParserFuzzTest`, `YamlParserFuzzTest`, and zero-disk `ParquetParserFuzzTest`), running in fast regression mode during `mvn verify` and coverage-guided fuzzing mode when `JAZZER_FUZZ=1`.
+  - Added `.github/workflows/security-analysis.yml` with SHA-pinned actions, `step-security/harden-runner`, and least-privilege `permissions:` to run SpotBugs + FindSecBugs on pushes/PRs and scheduled/manual continuous Jazzer fuzzing on core parsers.
 - Automated static security analysis and supply-chain posture workflows ([#349](https://github.com/cupoftea-labs/cupoftea/issues/349)):
   - Added `.github/workflows/codeql.yml` with SHA-pinned actions and `step-security/harden-runner` to run CodeQL SAST for `java-kotlin` (manual Maven build on JDK 17) and `actions` on `push`, `pull_request` (`develop`/`master`), weekly `schedule`, and `workflow_dispatch`.
   - Added `.github/workflows/scorecard.yml` (OpenSSF Scorecard `v2.6.0` with SHA-pinned actions, `cache-mode: none`, and `step-security/harden-runner`) publishing results and uploading SARIF to GitHub Code Scanning, plus the OpenSSF Scorecard badge in `README.md`.
@@ -21,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Hardened parser and HTML rendering paths uncovered by SpotBugs + FindSecBugs and fuzzing review ([#353](https://github.com/cupoftea-labs/cupoftea/issues/353)):
+  - Replaced the ReDoS-prone `DOUBLE_PATTERN` regex in `CSVImporter` (`cupoftea-csv`) with a linear-time, allocation-free `matchesDoubleSyntax` parser.
+  - Sanitized `TableHtmlConfiguration.getTableId()` in `TableHtmlRenderer` (`cupoftea-core`) to strict `[A-Za-z0-9_-]+` identifiers (falling back to a generated `cot-tbl-*` ID) to prevent HTML/CSS/JS injection.
+  - Guarded `ParquetImporter.importFromInputFile` (`cupoftea-parquet`) against negative or oversized footer `recordCount` pre-allocation DoS by rejecting negative counts and capping initial vector capacity at `1_000_000` (while still growing dynamically as rows are read).
 - Hardened Java serialization invariants and error/log hygiene across modules ([#357](https://github.com/cupoftea-labs/cupoftea/issues/357)):
   - **Serialization Audit (`cupoftea-core`)**: Preserved `NA` singleton identity via `readResolve()`, materialized vector-backed `Row` values during `writeObject` with defensive unmodifiable `readObject`, added invariant validation in `Schema`, `Categorical`, and `ColumnVector`, and blocked serialization/deserialization on live DataFrame views and accessors (`ILoc`, `Loc`, `ColumnRef`, `StringAccessor`, `TemporalAccessor`).
   - **Error & Log Hygiene (`cupoftea-sql`, `cupoftea-storage`, `cupoftea-csv`, `cupoftea-parquet`, `cupoftea-json`, `cupoftea-xml`, `cupoftea-excel`, `cupoftea-core`)**: Delegated `SqlTypeMapping.sanitizeSqlErrorMessage` to `ErrorSanitizer.sanitizeMessage`, sanitized zero-date JDBC exceptions, redacted URI userinfo and presigned/SAS query secrets in storage and CSV/Parquet readers/writers, and bounded/sanitized propagated parser error messages.
