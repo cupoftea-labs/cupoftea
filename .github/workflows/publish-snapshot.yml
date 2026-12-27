@@ -51,4 +51,4 @@ jobs:
           mvn -B clean deploy \
             -DskipTests \
             -DaltSnapshotDeploymentRepository=github::default::https://maven.pkg.github.com/cupoftea-labs/cupoftea \
-            -s ${{ github.workspace }}/settings.xml
+            -s "$GITHUB_WORKSPACE/settings.xml"
