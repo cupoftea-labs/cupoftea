@@ -1,3 +1,8 @@
+---
+title: Columnar Engine & Memory Layout — CupOfTea Java DataFrame
+description: Contiguous primitive ColumnVector arrays, BitSet null bitmasks, AMAC software prefetching, and zero-boxing vector access in CupOfTea.
+---
+
 # Columnar Engine & Memory Layout
 
 Traditional Java DataFrame implementations typically represent tables as `List<Map<String, Object>>` or arrays of boxed objects (`Object[]`). While flexible, this approach incurs substantial overhead:

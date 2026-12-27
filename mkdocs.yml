@@ -1,12 +1,15 @@
 site_name: CupOfTea
-site_description: Lightweight, modular, and high-performance columnar data manipulation library for Java.
+site_description: Lightweight, modular, and high-performance columnar DataFrame library for Java 17+.
 site_author: CupOfTea Contributors
 site_url: https://cupoftea-labs.github.io/cupoftea/
 repo_url: https://github.com/cupoftea-labs/cupoftea
-repo_name: CupOfTea
+repo_name: cupoftea-labs/cupoftea
+edit_uri: edit/develop/docs/
+copyright: Copyright &copy; CupOfTea Contributors — Licensed under Apache-2.0
 
 theme:
   name: material
+  custom_dir: docs/overrides
   palette:
     # Light mode
     - scheme: default
@@ -35,6 +38,13 @@ theme:
     - search.highlight
     - content.code.copy
     - content.code.annotate
+    - content.action.edit
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/cupoftea-labs/cupoftea
+      name: CupOfTea on GitHub
 
 markdown_extensions:
   - admonition
@@ -64,6 +74,9 @@ nav:
   - Getting Started:
       - Installation: getting-started/installation.md
       - Quickstart Tutorial: getting-started/quickstart.md
+      - Cookbook (Copy-Paste Recipes): getting-started/cookbook.md
+      - Comparisons & Migration: getting-started/comparisons.md
+      - AI & LLM Integration: getting-started/ai-and-llms.md
   - Architecture & Core:
       - Columnar Engine: core/columnar-engine.md
       - Schema & Types: core/schema-and-types.md
@@ -84,6 +97,7 @@ nav:
       - YAML: formats/yaml.md
       - XML: formats/xml.md
       - SQL / JDBC: formats/sql.md
+      - Cloud Object Storage: formats/storage.md
   - Organization & Community:
       - Contributing Guide: community/contributing.md
       - Performance & Benchmarks: community/benchmarks.md

@@ -1,3 +1,8 @@
+---
+title: Filtering & Sorting — CupOfTea Java DataFrame
+description: NA-safe row filtering, dropna, fillna, and multi-column sorting with nulls-last ordering in CupOfTea.
+---
+
 # Filtering & Sorting
 
 CupOfTea provides intuitive methods for filtering and ordering records.

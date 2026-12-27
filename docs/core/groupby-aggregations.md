@@ -1,3 +1,8 @@
+---
+title: GroupBy & Aggregations — CupOfTea Java DataFrame
+description: High-performance open-addressing GroupHashTable, single-pass chunk accumulation, and parallel multi-metric aggregations in Java 17+.
+---
+
 # GroupBy & Aggregations
 
 CupOfTea features a high-performance, cache-conscious GroupBy engine powered by primitive open-addressing hash tables, single-pass chunk accumulation, and direct columnar vector emission. It allows segmenting massive datasets by one or more keys and computing multiple summary metrics with minimal GC overhead.

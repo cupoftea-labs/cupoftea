@@ -1,3 +1,8 @@
+---
+title: Release Guide & Procedures — CupOfTea Java DataFrame
+description: Maintainer guide for CupOfTea GitHub Packages SNAPSHOTs, Maven Central releases, GPG signing, and consuming artifacts.
+---
+
 # Release & Publishing Guide
 
 This document outlines the release process and publication workflow for **CupOfTea**.
@@ -68,8 +73,8 @@ CupOfTea uses GitHub Actions to automate artifact compilation, signing, release 
 ```xml
 <dependency>
     <groupId>io.github.cupoftea-labs</groupId>
-    <artifactId>cupoftea-core</artifactId>
-    <version>0.12.0</version>
+    <artifactId>cupoftea-all</artifactId>
+    <version>0.36.0</version>
 </dependency>
 ```
 

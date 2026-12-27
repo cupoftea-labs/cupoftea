@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {% set page_title = config.site_name %}
+  {% if page and page.meta and page.meta.title %}
+    {% set page_title = page.meta.title %}
+  {% elif page and page.title and not page.is_homepage %}
+    {% set page_title = page.title ~ " — " ~ config.site_name %}
+  {% endif %}
+  {% set page_description = config.site_description %}
+  {% if page and page.meta and page.meta.description %}
+    {% set page_description = page.meta.description %}
+  {% endif %}
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="{{ config.site_name }}" />
+  <meta property="og:title" content="{{ page_title }}" />
+  <meta property="og:description" content="{{ page_description }}" />
+  {% if page and page.canonical_url %}
+  <meta property="og:url" content="{{ page.canonical_url }}" />
+  {% endif %}
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="{{ page_title }}" />
+  <meta name="twitter:description" content="{{ page_description }}" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "CupOfTea",
+    "description": {{ config.site_description | tojson }},
+    "url": {{ config.site_url | tojson }},
+    "codeRepository": {{ config.repo_url | tojson }},
+    "programmingLanguage": "Java",
+    "runtimePlatform": "Java 17+",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "author": {
+      "@type": "Organization",
+      "name": "CupOfTea Labs",
+      "url": "https://github.com/cupoftea-labs"
+    }
+  }
+  </script>
+{% endblock %}

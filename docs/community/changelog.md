@@ -1,9 +1,53 @@
+---
+title: Changelog — CupOfTea Java DataFrame
+description: Complete release history for CupOfTea following Keep a Changelog and Semantic Versioning 2.0.0.
+---
+
 # Changelog
 
-All notable changes to this project will be documented in this file.
+All notable changes to this project are documented in the canonical [CHANGELOG.md](https://github.com/cupoftea-labs/cupoftea/blob/develop/CHANGELOG.md) and published on [GitHub Releases](https://github.com/cupoftea-labs/cupoftea/releases).
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.36.0] - 2026-12-03
+
+### Added
+
+- Progress callbacks (`ProgressListener`, `WriteProgress`) and deterministic failure cleanup (`StreamingWriteException`, automatic deletion of partial Parquet files on failure) for streaming Parquet sinks and multi-file concatenation ([#339](https://github.com/cupoftea-labs/cupoftea/issues/339)).
+
+## [0.35.0] - 2026-12-02
+
+### Added
+
+- Experimental columnar export hooks (`ColumnarBatchConsumer`, `ParquetColumnarBatchConsumer`, `CupOfTea.consumeColumnar`, `CupOfTea.forEachColumn`) delivering ~23.2× faster wide-frame Parquet exports than row-wise `SimpleGroup` ([#338](https://github.com/cupoftea-labs/cupoftea/issues/338)).
+
+## [0.34.0] - 2026-12-02
+
+### Added
+
+- Streaming Parquet concatenation and appender API (`CupOfTea.parquet().concat(...)`, `ParquetAppender`) with bounded heap usage and fail-fast schema validation ([#337](https://github.com/cupoftea-labs/cupoftea/issues/337)).
+
+## [0.33.0] - 2026-12-02
+
+### Added
+
+- Dialect-aware JDBC `ResultSetMetaData` → CupOfTea `Schema` mapping (`SqlDialect`, `SqlScanOptions`, `SqlTypeMapping`) supporting MySQL, PostgreSQL, H2, and Generic SQL ([#336](https://github.com/cupoftea-labs/cupoftea/issues/336)).
+
+## [0.32.0] - 2026-12-02
+
+### Added
+
+- Streaming Parquet `BatchSink` parity with eager `ParquetExporter` (`ParquetWriteConfiguration`, ZSTD, `PARQUET_2_0`, `ARROW:schema` footer metadata, logical types) ([#335](https://github.com/cupoftea-labs/cupoftea/issues/335)).
+
+## [0.30.0] - 2026-11-15
+
+### Added
+
+- Cloud object storage SPI (`cupoftea-storage`) supporting `s3://`, `gs://`, `abfss://`, and `http(s)://` with selective Parquet HTTP Range Requests.
+- Lazy out-of-core streaming engine (`CupOfTea.scan()`, `LazyCupOfTea`, fused scan-aggregate execution, dynamic work-stealing `AtomicLong` cursor, SWAR 64-bit hashing & delimiter scanning) enabling 1BRC 100M-row aggregation in 2.11 s and 1B-row out-of-core execution in 31.12 s.
+
+> For the full commit-by-commit changelog (including `## [Unreleased]` security hardening, SpotBugs/FindSecBugs, Jazzer fuzzing, CodeQL, OpenSSF Scorecard, and versions `0.18.0`–`0.31.0`), see [CHANGELOG.md on GitHub](https://github.com/cupoftea-labs/cupoftea/blob/develop/CHANGELOG.md).
 
 ## [0.17.3] - 2026-10-30
 

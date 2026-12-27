@@ -1,3 +1,8 @@
+---
+title: Parquet Module (cupoftea-parquet) — CupOfTea Java DataFrame
+description: Read and write Apache Parquet files in Java 17+ without Spark, with ZSTD compression, PARQUET_2_0, ARROW:schema footer metadata, and streaming columnar sinks.
+---
+
 # Parquet Module (`cupoftea-parquet`)
 
 The `cupoftea-parquet` module integrates [Apache Parquet](https://parquet.apache.org/) columnar storage. This is ideal for large analytical datasets, data lake pipelines, and interoperability with tools like Apache Spark, DuckDB, PyArrow, Arrow2, or AWS Athena.
@@ -10,7 +15,7 @@ The `cupoftea-parquet` module integrates [Apache Parquet](https://parquet.apache
 <dependency>
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-parquet</artifactId>
-    <version>0.32.0</version>
+    <version>0.36.0</version>
 </dependency>
 ```
 

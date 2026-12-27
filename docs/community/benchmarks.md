@@ -1,6 +1,13 @@
+---
+title: Performance & Benchmarks — CupOfTea Java DataFrame
+description: Reproducible OpenJDK JMH and One Billion Row Challenge (1BRC) benchmarks comparing CupOfTea against Tablesaw, DFLib, Pandas, and Polars.
+---
+
 # CupOfTea Performance & Speed Benchmarking Suite
 
-This document describes the design, execution procedures, hardware specifications, and baseline results of the **CupOfTea JMH Benchmarking Suite** (`cupoftea-benchmark`).
+This document describes the design, execution procedures, hardware specifications, and reproducible baseline results of the **CupOfTea JMH Benchmarking Suite** (`cupoftea-benchmark`).
+
+> **Baseline Metadata:** Last verified **December 2026** | **JDK Tested:** OpenJDK 17, 21, 25 (ARM64) | **JMH:** `1.37` | **Competitors:** Tablesaw `0.43.1`, DFLib `1.3.0`, Pandas `2.2`, Polars (Eager & Lazy) | **Reproduce:** `mvn clean package -pl cupoftea-benchmark -am -DskipTests && java --add-opens=java.base/java.nio=ALL-UNNAMED -jar cupoftea-benchmark/target/benchmarks.jar competitive`
 
 ---
 
@@ -22,6 +29,7 @@ Baseline results were established under the following environment:
 
 | Specification | Configuration |
 | :--- | :--- |
+| **Benchmark Date** | December 2026 (1BRC & JMH baselines) |
 | **System Model** | Apple Silicon (Mac14,2) / 8-core CPU |
 | **Physical Cores** | 8 Cores (4 Performance + 4 Efficiency) |
 | **System Memory** | 24 GB Unified Memory |

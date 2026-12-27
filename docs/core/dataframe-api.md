@@ -1,3 +1,8 @@
+---
+title: Row & DataFrame API — CupOfTea Java DataFrame
+description: Fluent CupOfTea DataFrame facade, immutable columnar-backed Row accessors, schema inspection, and column transformations.
+---
+
 # Row & DataFrame API
 
 The core data structures in CupOfTea are `CupOfTea` (fluent user facade), `IDataFrame` (contract implementation), and `Row` (immutable row projection).

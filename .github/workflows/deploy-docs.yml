@@ -61,9 +61,16 @@ jobs:
         run: |
           mvn -B javadoc:aggregate -DskipTests
 
+      - name: Verify llms.txt and llms-full.txt freshness
+        run: |
+          test -s docs/llms.txt
+          python3 .github/scripts/generate-llms-full.py --check
+
       - name: Build Documentation Site
         run: |
           mkdocs build --strict
+          test -s site/llms.txt
+          test -s site/llms-full.txt
           # Copy generated aggregate Javadocs into the built site
           if [ -d "target/reports/apidocs" ]; then
             cp -r target/reports/apidocs site/

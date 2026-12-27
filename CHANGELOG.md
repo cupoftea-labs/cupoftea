@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- GEO / AI Search and developer-conversion documentation overhaul:
+  - Published `docs/llms.txt` and deterministically generated `docs/llms-full.txt` (via `.github/scripts/generate-llms-full.py`) at the root of the documentation site.
+  - Added explicit **Comparisons & Migration** guide ([docs/getting-started/comparisons.md](docs/getting-started/comparisons.md)) with honest trade-offs vs. Tablesaw, DFLib, DuckDB JDBC, Apache Arrow, and Apache Spark.
+  - Added **Atomic Cookbook (Copy-Paste Recipes)** ([docs/getting-started/cookbook.md](docs/getting-started/cookbook.md)) with complete explicit imports and return types for CSV→Parquet, parallel GroupBy, NA/`BigDecimal`, streaming JDBC→Parquet, Joins/Windows, `MutationMode`, Java Records, and zero-boxing `ColumnVector`.
+  - Added **AI & LLM Integration** guide ([docs/getting-started/ai-and-llms.md](docs/getting-started/ai-and-llms.md)) with `llms.txt` endpoints and ready-to-use agent rules.
+  - Added structured SEO metadata (OpenGraph, Twitter Cards, and JSON-LD `SoftwareSourceCode` via `docs/overrides/main.html`) and descriptive frontmatter titles/descriptions across core documentation pages.
+  - Added `.github/workflows/docs-check.yml` and `.github/scripts/validate-mermaid.mjs` to validate all Mermaid diagrams with Mermaid v11, verify `llms-full.txt` freshness, and enforce `mkdocs build --strict` on PRs targeting `develop` and `master`.
+
 - Build-time security static analysis (SpotBugs `4.10.5.0` + FindSecBugs `1.14.0`) and continuous parser fuzzing (Jazzer `0.30.0` with JUnit 5) ([#353](https://github.com/cupoftea-labs/cupoftea/issues/353)):
   - Integrated `spotbugs-maven-plugin` with `findsecbugs-plugin` into Maven `verify` (with security-focused include/exclude filters in `config/spotbugs/security-include.xml` and `config/spotbugs/security-exclude.xml`, skipped in `cupoftea-benchmark`).
   - Added Jazzer JUnit 5 `@FuzzTest` harnesses and adversarial regression seeds targeting core format parsers (`CsvParserFuzzTest`, `JsonParserFuzzTest`, `XmlParserFuzzTest`, `YamlParserFuzzTest`, and zero-disk `ParquetParserFuzzTest`), running in fast regression mode during `mvn verify` and coverage-guided fuzzing mode when `JAZZER_FUZZ=1`.
@@ -39,6 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Overhauled the documentation Home page ([docs/index.md](docs/index.md)) with 30-second Maven/Gradle/JBang installation for `io.github.cupoftea-labs:cupoftea-all`, an idiomatic NA-safe `QuickExample` clarifying the `CupOfTea` DataFrame facade, and a reproducible JMH/1BRC comparative benchmark snapshot.
+- Synchronized documentation versions across [docs/getting-started/installation.md](docs/getting-started/installation.md), [docs/formats/](docs/formats/), [docs/community/versioning.md](docs/community/versioning.md), [docs/community/releasing.md](docs/community/releasing.md), [docs/community/changelog.md](docs/community/changelog.md), and [README.md](README.md) to `0.36.0`, and added benchmark date, tested JDK versions, and exact reproduction commands to [docs/community/benchmarks.md](docs/community/benchmarks.md).
+- Added [docs/formats/storage.md](docs/formats/storage.md) and the new Getting Started guides to `mkdocs.yml` navigation.
 - Hardened SnakeYAML in `YamlImporter` (`cupoftea-yaml`) with explicit `SafeConstructor` and `LoaderOptions` (`allowDuplicateKeys = false`, `maxAliasesForCollections = 50`, `nestingDepthLimit = 50`), rejecting duplicate YAML keys and excessive alias expansion ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
 - Configured explicit Jackson `StreamReadConstraints` (`maxNestingDepth = 100` narrowed from Jackson's `1000` default, `maxStringLength = 20_000_000`, `maxNumberLength = 1_000`, `maxNameLength = 50_000`) with a shared `ObjectMapper` in `JsonFormatReader` and `JsonLazySource` (`cupoftea-json`) ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
 - Adopted `## [Unreleased]` changelog workflow for `develop` PRs, consolidating entries only during release preparation (`develop -> master`).
