@@ -10,10 +10,10 @@ It provides a rich, pandas-inspired fluent API for filtering, aggregation, slici
 
 ```mermaid
 flowchart LR
-    A[Inputs: CSV / JSON / Excel / Parquet / HTML / YAML / XML] --> B[CupOfTea Core Engine]
-    B --> C[ColumnVector Layout: int[], double[], String[]...]
-    B --> D[Fluent Query & Transformation API]
-    D --> E[Outputs / Exports / Analytics]
+    A["Inputs: CSV / JSON / Excel / Parquet / HTML / YAML / XML"] --> B["CupOfTea Core Engine"]
+    B --> C["ColumnVector Layout: int[], double[], String[]..."]
+    B --> D["Fluent Query & Transformation API"]
+    D --> E["Outputs / Exports / Analytics"]
 ```
 
 - 🚀 **High-Performance Columnar Engine**: Contiguous memory primitives (`int[]`, `double[]`, `long[]`, `float[]`, `boolean[]`, `String[]`) with `BitSet` null bitmasks, eliminating per-cell boxed object overhead.

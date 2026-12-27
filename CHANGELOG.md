@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Quoted Mermaid flowchart node labels containing brackets (`[]`) and parentheses (`()`) in [docs/index.md](docs/index.md) and [docs/formats/overview.md](docs/formats/overview.md) to fix Mermaid 11 syntax errors on the documentation site.
+
 ### Changed
 
 - Adopted `## [Unreleased]` changelog workflow for `develop` PRs, consolidating entries only during release preparation (`develop -> master`).
