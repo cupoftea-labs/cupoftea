@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Security policy and coordinated vulnerability disclosure process in [SECURITY.md](SECURITY.md), documenting supported `0.x` versions, GitHub Private Vulnerability Reporting as the primary reporting channel, 48h–72h acknowledgment and 90-day coordinated disclosure timelines, scope, and links to runtime security and release verification guides ([#348](https://github.com/cupoftea-labs/cupoftea/issues/348)).
+
 - Automated SCA vulnerability scanning with Trivy over the aggregate CycloneDX SBOM ([#350](https://github.com/cupoftea-labs/cupoftea/issues/350)):
   - Added `.github/workflows/sca.yml` (SHA-pinned `aquasecurity/trivy-action` `v0.36.0`, `step-security/harden-runner`, and least-privilege `permissions:`) running on `push`, `pull_request` (`develop`/`master`), weekly `schedule`, and `workflow_dispatch`.
   - Scans the Maven-resolved CycloneDX 1.6 SBOM (`target/bom.json`) across all production modules, uploads full-severity SARIF reports (`category: trivy-sca-sbom`) to GitHub Security via `github/codeql-action/upload-sarif`, and enforces a CI gate failing on `HIGH`/`CRITICAL` CVEs with available fixes (`ignore-unfixed: true`).
