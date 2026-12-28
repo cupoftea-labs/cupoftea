@@ -300,6 +300,7 @@ CupOfTea seqDf = parDf.asSequential();
 - [Missing-Value (NA) Model, Schema, and Null Policy](https://cupoftea-labs.github.io/cupoftea/core/null-policy/)
 - [Performance & JMH Benchmarks](https://cupoftea-labs.github.io/cupoftea/community/benchmarks/)
 - [Semantic Versioning & Release Best Practices](https://cupoftea-labs.github.io/cupoftea/community/versioning/)
+- [Security Policy & Vulnerability Reporting](SECURITY.md)
 - [IO Formats Reference](https://cupoftea-labs.github.io/cupoftea/formats/overview/)
 - [API Reference (Javadoc)](https://cupoftea-labs.github.io/cupoftea/javadoc/)
 
