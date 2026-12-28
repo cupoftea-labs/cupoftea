@@ -20,7 +20,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 import re
 import subprocess
@@ -173,6 +173,20 @@ def bump_version_str(base_version: str, bump_type: str) -> str:
     return f"{maj}.{min_}.{pat + 1}"
 
 
+def update_output_timestamp(pom_path: Path, release_date: str) -> Optional[str]:
+    pom_text = pom_path.read_text(encoding="utf-8")
+    pattern = re.compile(r"(<project\.build\.outputTimestamp>)([^<]+)(</project\.build\.outputTimestamp>)")
+    if not pattern.search(pom_text):
+        return None
+    if release_date == date.today().isoformat():
+        timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    else:
+        timestamp = f"{release_date}T00:00:00Z"
+    updated = pattern.sub(rf"\g<1>{timestamp}\g<3>", pom_text, count=1)
+    pom_path.write_text(updated, encoding="utf-8")
+    return timestamp
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Analyze or consolidate CHANGELOG.md ## [Unreleased] for a CupOfTea release."
@@ -251,6 +265,10 @@ def main() -> int:
             print("❌ Failed to update pom.xml versions via Maven.", file=sys.stderr)
             return mvn_res.returncode
         print(f"✅ Updated pom.xml and reactor submodules to {target_version}")
+
+    new_timestamp = update_output_timestamp(pom_path, args.date)
+    if new_timestamp:
+        print(f"✅ Updated <project.build.outputTimestamp> in {pom_path} to {new_timestamp}")
 
     return 0
 
