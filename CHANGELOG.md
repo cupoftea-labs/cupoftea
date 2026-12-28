@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Automated SCA vulnerability scanning with Trivy over the aggregate CycloneDX SBOM ([#350](https://github.com/cupoftea-labs/cupoftea/issues/350)):
+  - Added `.github/workflows/sca.yml` (SHA-pinned `aquasecurity/trivy-action` `v0.36.0`, `step-security/harden-runner`, and least-privilege `permissions:`) running on `push`, `pull_request` (`develop`/`master`), weekly `schedule`, and `workflow_dispatch`.
+  - Scans the Maven-resolved CycloneDX 1.6 SBOM (`target/bom.json`) across all production modules, uploads full-severity SARIF reports (`category: trivy-sca-sbom`) to GitHub Security via `github/codeql-action/upload-sarif`, and enforces a CI gate failing on `HIGH`/`CRITICAL` CVEs with available fixes (`ignore-unfixed: true`).
+  - Added `.trivyignore.yaml` suppression registry and documented scanner evaluation, severity threshold policy, and 90-day expiring false-positive suppression governance in [docs/core/security-and-jpms.md](docs/core/security-and-jpms.md).
+
 - Maven Reproducible Builds and `maven-enforcer-plugin` dependency governance ([#354](https://github.com/cupoftea-labs/cupoftea/issues/354)):
   - Configured `<project.build.outputTimestamp>` and `maven-artifact-plugin` (`3.7.0`) in the root `pom.xml` to guarantee bit-for-bit reproducible JAR, sources, and Javadoc artifacts, updated `.github/scripts/prepare-release.py` to refresh `<project.build.outputTimestamp>` automatically on release, and added a dedicated `Reproducible Builds (Java 17)` job in `.github/workflows/maven.yaml` running both `artifact:check-buildplan` and two-build `artifact:compare -Dcompare.fail=true`.
   - Configured `maven-enforcer-plugin` (`3.8.0`) during `validate` with `requireUpperBoundDeps` (catching transitive version conflicts/downgrades early) and `bannedDependencies` (`searchTransitive=true`) blocking `log4j:log4j`, vulnerable `log4j-core`/`log4j-api` (`< 2.17.1`), `snakeyaml < 2.0`, vulnerable `commons-collections:commons-collections < 3.2.2`, legacy `jackson-databind < 2.15.0`, and vulnerable `com.google.guava:guava < 32.0.0-jre` (CVE-2023-2976 / CVE-2020-8908).
