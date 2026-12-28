@@ -119,6 +119,6 @@ If Trivy reports a `HIGH` or `CRITICAL` CVE that is confirmed to be a false posi
 ### Running Locally
 
 ```bash
-mvn -B package -pl '!cupoftea-benchmark' -DskipTests -Dmaven.javadoc.skip=true -Dmaven.source.skip=true --file pom.xml
+mvn -B cyclonedx:makeAggregateBom --file pom.xml
 trivy sbom --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml target/bom.json
 ```
