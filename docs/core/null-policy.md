@@ -1,3 +1,8 @@
+---
+title: Null & Missing-Value (NA) Policy — CupOfTea Java DataFrame
+description: First-class NA missing-value model vs. empty strings, explicit Schema types, java.time support, and BigDecimal currency precision in CupOfTea.
+---
+
 # Missing-Value (NA) Model, Schema, and Null Policy
 
 ## 1. Missing Values (NA) vs. Empty String

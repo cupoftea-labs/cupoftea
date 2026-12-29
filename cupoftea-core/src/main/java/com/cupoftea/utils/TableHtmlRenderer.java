@@ -22,9 +22,7 @@ public final class TableHtmlRenderer {
 
     public static String render(IDataFrame dataFrame, TableHtmlConfiguration configuration) {
         TableHtmlConfiguration config = configuration != null ? configuration : new TableHtmlConfiguration();
-        String tableId = (config.getTableId() != null && !config.getTableId().isEmpty())
-                ? config.getTableId()
-                : ("cot-tbl-" + UUID.randomUUID().toString().substring(0, 8));
+        String tableId = sanitizeTableId(config.getTableId());
 
         ArrayList<Column> headers = dataFrame != null && dataFrame.getHeaders() != null
                 ? dataFrame.getHeaders() : new ArrayList<>();
@@ -352,5 +350,22 @@ public final class TableHtmlRenderer {
             }
         }
         return out.toString();
+    }
+
+    static String sanitizeTableId(String rawTableId) {
+        if (rawTableId != null && !rawTableId.isEmpty()) {
+            StringBuilder sanitized = new StringBuilder(rawTableId.length());
+            for (int i = 0; i < rawTableId.length(); i++) {
+                char c = rawTableId.charAt(i);
+                if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                        || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+                    sanitized.append(c);
+                }
+            }
+            if (sanitized.length() > 0) {
+                return sanitized.toString();
+            }
+        }
+        return "cot-tbl-" + UUID.randomUUID().toString().substring(0, 8);
     }
 }

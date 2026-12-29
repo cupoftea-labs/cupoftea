@@ -139,24 +139,33 @@ def check_submodules(root_version, repo_root="."):
     return errors
 
 
-def check_changelog(version, changelog_path="CHANGELOG.md"):
+def check_changelog(version, changelog_path="CHANGELOG.md", require_release_entry=False):
     clean_ver = version.lstrip("vV").replace("-SNAPSHOT", "")
     if not os.path.isfile(changelog_path):
         return True, "No CHANGELOG.md found"
     with open(changelog_path, "r", encoding="utf-8") as f:
         content = f.read()
 
-    patterns = [
-        f"## [{clean_ver}]",
-        f"## [v{clean_ver}]",
-        f"## [V{clean_ver}]",
-    ]
-    if not any(p in content for p in patterns):
+    if require_release_entry:
+        patterns = [
+            f"## [{clean_ver}]",
+            f"## [v{clean_ver}]",
+            f"## [V{clean_ver}]",
+        ]
+        if not any(p in content for p in patterns):
+            return False, (
+                f"CHANGELOG.md does not contain a release entry for '## [{clean_ver}]'. "
+                f"Run '.github/scripts/prepare-release.py --apply' before releasing to master/main."
+            )
+        return True, f"Found release entry for version [{clean_ver}] in CHANGELOG.md."
+
+    has_unreleased = bool(re.search(r"^## \[Unreleased\]", content, flags=re.MULTILINE))
+    if not has_unreleased:
         return False, (
-            f"CHANGELOG.md does not contain a release entry for '## [{clean_ver}]'. "
-            f"Please document the changes under '## [{clean_ver}] - YYYY-MM-DD'."
+            "CHANGELOG.md is missing the '## [Unreleased]' section. "
+            "Document changes under '## [Unreleased]' for PRs targeting develop."
         )
-    return True, f"Found entry for version [{clean_ver}] in CHANGELOG.md."
+    return True, "Found '## [Unreleased]' section in CHANGELOG.md."
 
 
 def log_summary(text):
@@ -297,13 +306,19 @@ def main():
     print(f"✅ All {len(SUBMODULES)} reactor submodules match the root POM version.")
 
     # 6. Check CHANGELOG.md entry
-    changelog_ok, changelog_msg = check_changelog(pr_raw_version, args.changelog)
+    is_release_branch = base_ref_name in ("master", "main")
+    changelog_ok, changelog_msg = check_changelog(
+        pr_raw_version, args.changelog, require_release_entry=is_release_branch
+    )
     if not changelog_ok:
         log_summary(f"### ❌ CHANGELOG Entry Missing\n\n{changelog_msg}\n")
         print(f"\n❌ CHANGELOG CHECK FAILED:\n{changelog_msg}")
         sys.exit(1)
     print(f"✅ {changelog_msg}")
 
+    changelog_summary = (
+        f"Verified `## [{pr_raw_version}]`" if is_release_branch else "Verified `## [Unreleased]`"
+    )
     log_summary(
         f"### ✅ SemVer PR Verification Passed\n\n"
         f"| Metric | Details |\n"
@@ -312,7 +327,7 @@ def main():
         f"| **PR Version** | `{pr_raw_version}` |\n"
         f"| **Strict Increase** | `true` ({base_raw_version} < {pr_raw_version}) |\n"
         f"| **Reactor Submodules** | All match `{pr_raw_version}` |\n"
-        f"| **CHANGELOG Entry** | Verified `{pr_raw_version}` |\n"
+        f"| **CHANGELOG Entry** | {changelog_summary} |\n"
     )
     print("\n🎉 ALL SEMVER CHECKS PASSED SUCCESSFULLY!")
     print("=" * 60)

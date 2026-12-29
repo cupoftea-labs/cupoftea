@@ -108,6 +108,7 @@ public class ExcelLazySource implements LazySource {
             return;
         }
 
+        com.cupoftea.importers.ExcelImporter.applyZipLimits(config);
         try (OPCPackage pkg = OPCPackage.open(file, PackageAccess.READ)) {
             XSSFReader reader = new XSSFReader(pkg);
             ReadOnlySharedStringsTable strings = new ReadOnlySharedStringsTable(pkg);
@@ -209,8 +210,7 @@ public class ExcelLazySource implements LazySource {
         }
 
         MetadataHandler metaHandler = new MetadataHandler();
-        SAXParserFactory factory = SAXParserFactory.newInstance();
-        factory.setNamespaceAware(true);
+        SAXParserFactory factory = com.cupoftea.importers.ExcelImporter.createSecureSaxParserFactory();
         XMLReader parser = factory.newSAXParser().getXMLReader();
         XSSFSheetXMLHandler xmlHandler = new XSSFSheetXMLHandler(
                 styles, null, strings, metaHandler, new org.apache.poi.ss.usermodel.DataFormatter(), false

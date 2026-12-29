@@ -11,6 +11,7 @@ import com.cupoftea.exporters.configurations.CSVExporterConfiguration;
 import com.cupoftea.spi.FormatWriter;
 import com.cupoftea.spi.WriteOptions;
 import com.cupoftea.storage.StorageRegistry;
+import com.cupoftea.utils.ErrorSanitizer;
 import com.cupoftea.table.interfaces.IDataFrame;
 
 public class CsvFormatWriter implements FormatWriter {
@@ -42,7 +43,7 @@ public class CsvFormatWriter implements FormatWriter {
                 exporter.exportToOutputStream(out, config);
                 return;
             } catch (Exception e) {
-                throw new ExportException("Failed to write CSV to storage URI: " + options.getUri(), e);
+                throw new ExportException("Failed to write CSV to storage URI: " + ErrorSanitizer.sanitizeUri(options.getUri()), e);
             }
         }
 
@@ -54,7 +55,7 @@ public class CsvFormatWriter implements FormatWriter {
                     exporter.exportToOutputStream(out, config);
                     return;
                 } catch (Exception e) {
-                    throw new ExportException("Failed to write CSV to storage URI: " + uri, e);
+                    throw new ExportException("Failed to write CSV to storage URI: " + ErrorSanitizer.sanitizeUri(uri), e);
                 }
             }
             file = new File(options.getPath());

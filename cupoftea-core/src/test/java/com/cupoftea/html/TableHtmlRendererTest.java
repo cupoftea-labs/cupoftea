@@ -143,4 +143,23 @@ class TableHtmlRendererTest {
         assertThat(innerDf.renderHtml()).contains("class=\"cot-container\"");
         assertThat(innerDf.render()).containsKey("text/html");
     }
+
+    @Test
+    @DisplayName("Should sanitize malicious tableId values to prevent HTML/CSS/JS injection")
+    void testSanitizesMaliciousTableId() {
+        CupOfTea df = createSampleFrame();
+        TableHtmlConfiguration config = TableHtmlConfiguration.builder()
+                .tableId("tbl\"><script>alert('xss')</script>")
+                .build();
+
+        String html = df.toHtml(config);
+        assertThat(html).doesNotContain("<script>alert('xss')</script>");
+        assertThat(html).contains("id=\"tblscriptalertxssscript\"");
+
+        TableHtmlConfiguration onlyBadChars = TableHtmlConfiguration.builder()
+                .tableId("\"'<>() ")
+                .build();
+        String fallbackHtml = df.toHtml(onlyBadChars);
+        assertThat(fallbackHtml).contains("id=\"cot-tbl-");
+    }
 }

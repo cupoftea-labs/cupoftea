@@ -4,25 +4,25 @@ CupOfTea uses a pluggable, modular IO architecture powered by `java.util.Service
 
 ---
 
-## 🧩 Architecture Overview
+## Architecture Overview
 
 ```mermaid
 flowchart TD
-    App[User Application: CupOfTea.read() / .write()] --> Engine[Core SPI FormatRegistry]
-    App --> StorageSPI[Core SPI StorageRegistry]
-    StorageSPI -->|Discovers via ServiceLoader| CloudStorage[cupoftea-storage: S3 / GCS / Azure / HTTP]
-    Engine -->|Discovers via ServiceLoader| CSV[cupoftea-csv: CsvFormatReader / Writer]
-    Engine -->|Discovers via ServiceLoader| JSON[cupoftea-json: JsonFormatReader / Writer]
-    Engine -->|Discovers via ServiceLoader| Excel[cupoftea-excel: ExcelFormatReader]
-    Engine -->|Discovers via ServiceLoader| Parquet[cupoftea-parquet: ParquetFormatReader / Writer]
-    Engine -->|Discovers via ServiceLoader| HTML[cupoftea-html: HtmlFormatReader]
-    Engine -->|Discovers via ServiceLoader| YAML[cupoftea-yaml: YamlFormatReader / Writer]
-    Engine -->|Discovers via ServiceLoader| XML[cupoftea-xml: XmlFormatReader]
+    App["User Application: CupOfTea.read() / .write()"] --> Engine["Core SPI FormatRegistry"]
+    App --> StorageSPI["Core SPI StorageRegistry"]
+    StorageSPI -->|Discovers via ServiceLoader| CloudStorage["cupoftea-storage: S3 / GCS / Azure / HTTP"]
+    Engine -->|Discovers via ServiceLoader| CSV["cupoftea-csv: CsvFormatReader / Writer"]
+    Engine -->|Discovers via ServiceLoader| JSON["cupoftea-json: JsonFormatReader / Writer"]
+    Engine -->|Discovers via ServiceLoader| Excel["cupoftea-excel: ExcelFormatReader"]
+    Engine -->|Discovers via ServiceLoader| Parquet["cupoftea-parquet: ParquetFormatReader / Writer"]
+    Engine -->|Discovers via ServiceLoader| HTML["cupoftea-html: HtmlFormatReader"]
+    Engine -->|Discovers via ServiceLoader| YAML["cupoftea-yaml: YamlFormatReader / Writer"]
+    Engine -->|Discovers via ServiceLoader| XML["cupoftea-xml: XmlFormatReader"]
 ```
 
 ---
 
-## 📦 Supported Formats Matrix
+## Supported Formats Matrix
 
 | Format | Module | Read Support | Write Support | Underlying Engine |
 | :--- | :--- | :---: | :---: | :--- |
@@ -37,7 +37,7 @@ flowchart TD
 
 ---
 
-## ⚙️ The Fluent Read & Write API
+## The Fluent Read & Write API
 
 ### Reading Files
 
@@ -71,7 +71,7 @@ df.write().yaml("output.yaml");
 
 ---
 
-## 🛠️ Implementing a Custom Format Provider
+## Implementing a Custom Format Provider
 
 You can add support for proprietary or new file formats without modifying CupOfTea's core codebase!
 

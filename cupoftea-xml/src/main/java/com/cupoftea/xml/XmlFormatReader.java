@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import javax.xml.XMLConstants;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
@@ -31,6 +32,7 @@ import org.w3c.dom.NodeList;
 
 import com.cupoftea.CupOfTea;
 import com.cupoftea.exceptions.ImportException;
+import com.cupoftea.utils.ErrorSanitizer;
 import com.cupoftea.importers.configurations.XmlImporterConfiguration;
 import com.cupoftea.spi.FormatReader;
 import com.cupoftea.spi.ReadOptions;
@@ -57,11 +59,16 @@ public class XmlFormatReader implements FormatReader {
 
     private static XMLInputFactory createXmlInputFactory() {
         XMLInputFactory factory = XMLInputFactory.newFactory();
+        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
+        factory.setProperty(XMLInputFactory.SUPPORT_DTD, Boolean.FALSE);
+        factory.setProperty(XMLInputFactory.IS_COALESCING, Boolean.TRUE);
         try {
-            factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
-            factory.setProperty(XMLInputFactory.SUPPORT_DTD, Boolean.FALSE);
-            factory.setProperty(XMLInputFactory.IS_COALESCING, Boolean.TRUE);
-        } catch (Exception ignored) {
+            factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        } catch (IllegalArgumentException ignored) {
+        }
+        try {
+            factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+        } catch (IllegalArgumentException ignored) {
         }
         return factory;
     }
@@ -90,7 +97,7 @@ public class XmlFormatReader implements FormatReader {
         } catch (ImportException e) {
             throw e;
         } catch (Exception e) {
-            throw new ImportException("Failed to read XML: " + e.getMessage(), e);
+            throw new ImportException("Failed to read XML: " + ErrorSanitizer.sanitizeMessage(e.getMessage()), e);
         }
     }
 

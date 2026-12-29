@@ -1,0 +1,291 @@
+/* ==========================================================================
+   CupOfTea Brand Identity — Matcha Forest / Sage Leaf / Warm Tea
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap');
+
+:root {
+  --cot-matcha: #4E5F46;
+  --cot-matcha-dark: #3C4A35;
+  --cot-sage: #8B9E7C;
+  --cot-warm-tea: #B6885A;
+  --cot-dark-roast: #1F261E;
+  --cot-steamed-milk: #F9F7F1;
+  --cot-muted-tea: #5C6658;
+  --cot-paper-white: #FFFFFF;
+}
+
+/* Light Mode (Steamed Milk + Matcha Forest) */
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #4E5F46;
+  --md-primary-fg-color--light: #64775A;
+  --md-primary-fg-color--dark: #3B4935;
+  --md-primary-bg-color: #F9F7F1;
+  --md-primary-bg-color--light: #FFFFFFB3;
+
+  --md-accent-fg-color: #B6885A;
+  --md-accent-fg-color--transparent: #B6885A1A;
+  --md-accent-bg-color: #FFFFFF;
+
+  --md-default-bg-color: #F9F7F1;
+  --md-default-fg-color: #1F261E;
+  --md-default-fg-color--light: #4A5446;
+  --md-default-fg-color--lighter: #5C6658;
+  --md-default-fg-color--lightest: #E4E1D6;
+
+  --md-code-bg-color: #FFFFFF;
+  --md-code-fg-color: #1F261E;
+  --md-typeset-a-color: #3F5437;
+
+  --cot-surface: #FFFFFF;
+  --cot-surface-subtle: #F2EFE6;
+  --cot-border: #DDD8CA;
+  --cot-text-primary: #1F261E;
+  --cot-text-muted: #5C6658;
+  --cot-bar-primary: #4E5F46;
+  --cot-bar-accent: #B6885A;
+  --cot-bar-muted: #C7C2B3;
+  --cot-hero-glow: radial-gradient(circle at 18% 20%, rgba(139, 158, 124, 0.16), transparent 60%),
+                   radial-gradient(circle at 85% 80%, rgba(182, 136, 90, 0.14), transparent 55%);
+}
+
+/* Dark Mode (Dark Roast + Sage Leaf + Warm Tea) */
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #2B3629;
+  --md-primary-fg-color--light: #4E5F46;
+  --md-primary-fg-color--dark: #1A2119;
+  --md-primary-bg-color: #F9F7F1;
+
+  --md-accent-fg-color: #C99A6B;
+  --md-accent-fg-color--transparent: #C99A6B1F;
+
+  --md-default-bg-color: #1A2019;
+  --md-default-fg-color: #EEF0EC;
+  --md-default-fg-color--light: #B8C2B4;
+  --md-default-fg-color--lighter: #8F9A8B;
+  --md-default-fg-color--lightest: #2E382C;
+
+  --md-code-bg-color: #222A21;
+  --md-code-fg-color: #EEF0EC;
+  --md-typeset-a-color: #9BB18B;
+
+  --cot-surface: #222A21;
+  --cot-surface-subtle: #283227;
+  --cot-border: #364334;
+  --cot-text-primary: #EEF0EC;
+  --cot-text-muted: #A9B5A5;
+  --cot-bar-primary: #8B9E7C;
+  --cot-bar-accent: #C99A6B;
+  --cot-bar-muted: #465344;
+  --cot-hero-glow: radial-gradient(circle at 18% 20%, rgba(139, 158, 124, 0.15), transparent 60%),
+                   radial-gradient(circle at 85% 80%, rgba(201, 154, 107, 0.12), transparent 55%);
+}
+
+/* Typography */
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.cot-hero__title {
+  font-family: 'Outfit', var(--md-text-font-family), sans-serif;
+  letter-spacing: -0.018em;
+}
+
+.md-typeset h1 {
+  font-weight: 700;
+}
+
+.md-typeset h2 {
+  font-weight: 600;
+  margin-top: 2.2em;
+}
+
+/* Header logo sizing */
+.md-header__button.md-logo img,
+.md-header__button.md-logo svg {
+  height: 1.55rem;
+  width: auto;
+}
+
+/* ==========================================================================
+   Hero Section (Above the Fold)
+   ========================================================================== */
+.cot-hero {
+  background: var(--cot-surface);
+  background-image: var(--cot-hero-glow);
+  border: 1px solid var(--cot-border);
+  border-radius: 16px;
+  padding: 2.25rem 2rem;
+  margin: 0 0 2rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.cot-hero__top {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  flex-wrap: wrap;
+}
+
+.cot-hero__logo {
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+}
+
+.cot-hero__title {
+  margin: 0 !important;
+  font-size: 2.35rem;
+  line-height: 1.1;
+  color: var(--cot-text-primary);
+}
+
+.cot-hero__tagline {
+  margin: 0.35rem 0 0 0 !important;
+  font-size: 1.05rem;
+  color: var(--cot-text-muted);
+  max-width: 44rem;
+}
+
+.cot-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.md-typeset .cot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.58rem 1.2rem;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition: transform 120ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.md-typeset .cot-btn:hover {
+  transform: translateY(-1px);
+}
+
+.md-typeset .cot-btn--primary {
+  background-color: #4E5F46;
+  color: #F9F7F1;
+  border: 1px solid #4E5F46;
+}
+
+.md-typeset .cot-btn--primary:hover {
+  background-color: #3C4A35;
+  color: #FFFFFF;
+}
+
+.md-typeset .cot-btn--secondary {
+  background-color: transparent;
+  color: var(--cot-text-primary);
+  border: 1px solid var(--cot-warm-tea);
+}
+
+.md-typeset .cot-btn--secondary:hover {
+  background-color: rgba(182, 136, 90, 0.12);
+  color: var(--cot-text-primary);
+}
+
+.cot-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  padding-top: 0.25rem;
+}
+
+.cot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  background: var(--cot-surface-subtle);
+  border: 1px solid var(--cot-border);
+  color: var(--cot-text-muted);
+  text-decoration: none !important;
+}
+
+.cot-pill--accent {
+  border-color: rgba(182, 136, 90, 0.45);
+  color: var(--cot-text-primary);
+}
+
+.cot-badges img {
+  height: 22px;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+/* ==========================================================================
+   Grid Cards Polish
+   ========================================================================== */
+.md-typeset .grid.cards > ul > li,
+.md-typeset .grid.cards > ol > li {
+  background: var(--cot-surface);
+  border: 1px solid var(--cot-border);
+  border-radius: 12px;
+  transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.md-typeset .grid.cards > ul > li:hover,
+.md-typeset .grid.cards > ol > li:hover {
+  border-color: var(--cot-sage);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(31, 38, 30, 0.07);
+}
+
+/* ==========================================================================
+   Theme-Aware SVG Diagrams & Benchmark Charts
+   ========================================================================== */
+.cot-diagram-card {
+  background: var(--cot-surface);
+  border: 1px solid var(--cot-border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin: 1.25rem 0;
+  overflow-x: auto;
+}
+
+.cot-diagram-card svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 600px;
+}
+
+.cot-chart-caption {
+  margin: 0.75rem 0 0 0 !important;
+  font-size: 0.78rem;
+  color: var(--cot-text-muted);
+}
+
+/* ==========================================================================
+   Rich Footer Links
+   ========================================================================== */
+.cot-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.1rem;
+  align-items: center;
+  font-size: 0.74rem;
+}
+
+.cot-footer-links a {
+  color: var(--md-footer-fg-color--light);
+  text-decoration: none;
+}
+
+.cot-footer-links a:hover {
+  color: var(--md-footer-fg-color);
+  text-decoration: underline;
+}
