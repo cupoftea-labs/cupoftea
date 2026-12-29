@@ -14,7 +14,7 @@ This document outlines the release process and publication workflow for **CupOfT
 CupOfTea uses GitHub Actions to automate artifact compilation, signing, release note extraction, and publication:
 
 1. **Maven Central Portal (Stable releases)**: Triggered automatically upon pushing tags matching `v*.*.*` or pushing a release commit to `master`/`main` via `.github/workflows/release.yml`.
-2. **GitHub Releases**: Bundles individual module JARs, Source JARs, Javadoc JARs, aggregate CycloneDX SBOMs (`.cdx.json` and `.cdx.xml`), SLSA build provenance attestations (`actions/attest-build-provenance`), and auto-generated release notes comparing current and previous Git tags.
+2. **GitHub Releases**: Bundles individual module JARs, Source JARs, Javadoc JARs, aggregate CycloneDX SBOM (`.cdx.json`), SLSA build provenance attestations (`actions/attest-build-provenance`), and auto-generated release notes comparing current and previous Git tags.
 
 ---
 
@@ -29,7 +29,7 @@ CupOfTea uses GitHub Actions to automate artifact compilation, signing, release 
 - **Requirements**:
   - Artifacts signed via GPG (`maven-gpg-plugin`).
   - Source and Javadoc JARs generated and attached.
-  - CycloneDX 1.6 SBOMs (`bom.json`, `bom.xml`) generated via `cyclonedx-maven-plugin` and attached to the GitHub Release as `cupoftea-<version>-sbom.cdx.json` and `cupoftea-<version>-sbom.cdx.xml`.
+  - CycloneDX 1.6 SBOM (`bom.json`) generated via `cyclonedx-maven-plugin` and attached to the GitHub Release as `cupoftea-<version>-sbom.cdx.json`.
   - SLSA build provenance attestations generated via `actions/attest-build-provenance` for all published `.jar` and CycloneDX SBOM artifacts.
   - Published to Maven Central Portal using `central-publishing-maven-plugin`.
 
@@ -63,7 +63,7 @@ CupOfTea uses GitHub Actions to automate artifact compilation, signing, release 
 
 ### Verifying Release Integrity (SBOM & SLSA Provenance)
 
-Every CupOfTea release publishes CycloneDX 1.6 SBOMs (`cupoftea-<version>-sbom.cdx.json` and `.cdx.xml`) alongside SLSA build provenance attestations signed via GitHub OIDC. Consumers can verify any downloaded JAR or SBOM with the GitHub CLI:
+Every CupOfTea release publishes a CycloneDX 1.6 SBOM (`cupoftea-<version>-sbom.cdx.json`) alongside SLSA build provenance attestations signed via GitHub OIDC. Consumers can verify any downloaded JAR or SBOM with the GitHub CLI:
 
 ```bash
 gh attestation verify cupoftea-core-0.36.0.jar --repo cupoftea-labs/cupoftea
