@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-29
+
 ### Added
 
 - Added `org.eclipse.jetty:*` and `org.eclipse.jetty.websocket:*` (`compile`/`runtime` scopes) to `maven-enforcer-plugin` `bannedDependencies` in root `pom.xml` to prevent future dependency updates from reintroducing EOL Jetty 9.4 into the published classpath.
@@ -53,26 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Opt-in spreadsheet formula injection (CWE-1236) mitigation (`setSanitizeFormulas(true)`) in `CSVExporterConfiguration` (prefixing formula-triggering headers/string cells with `'`) and `ExcelExporterConfiguration` (marking formula-triggering headers/string cells with Apache POI `quotePrefixed` styling without altering cell values), while leaving numeric columns untouched and defaulting to `false` for backward compatibility ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
 - Configurable Apache POI `ZipSecureFile` decompression bounds (`setMinInflateRatio`, `setMaxEntrySize`, defaulting to Apache POI's `0.01` and `~4 GiB` without mutating global JVM state unless explicitly overridden) in `ExcelImporterConfiguration` to defend against zip-bomb / resource-exhaustion attacks ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
 
-### Fixed
-
-- Fixed GitHub Release notes author attribution in `.github/scripts/generate-release-notes.py` and `.github/workflows/release.yml` so commit authors are resolved to verified GitHub usernames (`@login`) via the GitHub API or `@users.noreply.github.com` emails, and fall back to plain display names without `@` instead of generating unintended `@<FirstName>` mentions.
-- Remediated all remaining transitive CVEs in the production CycloneDX SBOM (bringing `cupoftea-all` to 0 known advisories across all severities) and hardened SCA monitoring:
-  - Aligned `log4j-api` (`2.26.1`, CVE-2026-49844), `kerby-asn1` (`2.1.2`, CVE-2026-57914), `commons-configuration2` (`2.15.1`, CVE-2026-45205), and `nimbus-jose-jwt` (`9.37.4`, CVE-2025-53864) in root `<dependencyManagement>`, along with required upper-bound transitive pins `commons-lang3` (`3.20.0`), `commons-text` (`1.15.0`), and `commons-logging` (`1.3.6`).
-  - Excluded unused EOL embedded Jetty 9.4 (`org.eclipse.jetty:*`, `org.eclipse.jetty.websocket:*`) from `hadoop-common` and `hadoop-mapreduce-client-core` in `cupoftea-parquet`, eliminating `CVE-2026-2332`, `CVE-2026-10050`, `CVE-2026-6790`, and `CVE-2024-6763` from the published runtime dependency graph and clearing the now-obsolete suppressions in `.trivyignore.yaml`.
-  - Tightened the blocking Trivy SCA gate in `.github/workflows/sca.yml` from `HIGH,CRITICAL` to `MEDIUM,HIGH,CRITICAL` and added a `dependency-submission` job (`advanced-security/maven-dependency-submission-action`, SHA-pinned, non-PR events, `-pl !cupoftea-benchmark`) to submit the resolved Maven dependency graph to GitHub Dependency Graph for transitive Dependabot visibility.
-  - Eliminated the CodeQL `actions/untrusted-checkout-toctou` and `actions/untrusted-checkout` alerts in `.github/workflows/dependabot-semver-bump.yml` by removing `actions/checkout` and `mvn` execution completely and performing atomic fast-forward POM patch bumps in memory via the GitHub Git Data API.
-- Hardened parser and HTML rendering paths uncovered by SpotBugs + FindSecBugs and fuzzing review ([#353](https://github.com/cupoftea-labs/cupoftea/issues/353)):
-  - Replaced the ReDoS-prone `DOUBLE_PATTERN` regex in `CSVImporter` (`cupoftea-csv`) with a linear-time, allocation-free `matchesDoubleSyntax` parser.
-  - Sanitized `TableHtmlConfiguration.getTableId()` in `TableHtmlRenderer` (`cupoftea-core`) to strict `[A-Za-z0-9_-]+` identifiers (falling back to a generated `cot-tbl-*` ID) to prevent HTML/CSS/JS injection.
-  - Guarded `ParquetImporter.importFromInputFile` (`cupoftea-parquet`) against negative or oversized footer `recordCount` pre-allocation DoS by rejecting negative counts and capping initial vector capacity at `1_000_000` (while still growing dynamically as rows are read).
-- Hardened Java serialization invariants and error/log hygiene across modules ([#357](https://github.com/cupoftea-labs/cupoftea/issues/357)):
-  - **Serialization Audit (`cupoftea-core`)**: Preserved `NA` singleton identity via `readResolve()`, materialized vector-backed `Row` values during `writeObject` with defensive unmodifiable `readObject`, added invariant validation in `Schema`, `Categorical`, and `ColumnVector`, and blocked serialization/deserialization on live DataFrame views and accessors (`ILoc`, `Loc`, `ColumnRef`, `StringAccessor`, `TemporalAccessor`).
-  - **Error & Log Hygiene (`cupoftea-sql`, `cupoftea-storage`, `cupoftea-csv`, `cupoftea-parquet`, `cupoftea-json`, `cupoftea-xml`, `cupoftea-excel`, `cupoftea-core`)**: Delegated `SqlTypeMapping.sanitizeSqlErrorMessage` to `ErrorSanitizer.sanitizeMessage`, sanitized zero-date JDBC exceptions, redacted URI userinfo and presigned/SAS query secrets in storage and CSV/Parquet readers/writers, and bounded/sanitized propagated parser error messages.
-- Quoted Mermaid flowchart node labels containing brackets (`[]`) and parentheses (`()`) in [docs/index.md](docs/index.md) and [docs/formats/overview.md](docs/formats/overview.md) to fix Mermaid 11 syntax errors on the documentation site.
-- Hardened format parsers and SQL/JSON/Excel I/O against untrusted-input vulnerabilities ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)):
-  - **XXE Prevention (`cupoftea-excel`, `cupoftea-xml`)**: Added internal `ExcelImporter.createSecureSaxParserFactory()` disabling DTDs, external entities, and XInclude in both `ExcelImporter` and `ExcelLazySource`; explicitly disabled `ACCESS_EXTERNAL_DTD` and `ACCESS_EXTERNAL_SCHEMA` in `XmlFormatReader` and `XmlLazySource`.
-  - **SQL Injection & Error Hygiene (`cupoftea-sql`)**: Added `SqlTypeMapping.validateTableIdentifier(String)` (supporting Unicode, `#temp`, `"..."`, `` `...` ``, and `[...]` while rejecting injection delimiters/comments), `SqlTypeMapping.formatColumnIdentifier(String)` (safely quoting reserved keywords, whitespace, and non-simple column identifiers in `CREATE TABLE` / `INSERT INTO`), proper unquoting in `SqlExporter.checkTableExists`, and `SqlTypeMapping.sanitizeSqlErrorMessage(String)` to redact embedded credentials from JDBC exception messages.
-
 ### Changed
 
 - Reduced Maven Central release bundle file count from 510 to 268 files per release (fitting 3 monthly releases within the 1,000-file free-tier threshold):
@@ -96,6 +78,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - Removed automated GitHub Packages SNAPSHOT publishing (`.github/workflows/publish-snapshot.yml`), the root `<distributionManagement>` GitHub Packages block in `pom.xml`, the static `GitHub Packages | SNAPSHOT` badge in `README.md`, and GitHub Packages SNAPSHOT documentation in `docs/community/releasing.md` and `docs/community/versioning.md`, standardizing artifact distribution exclusively on Maven Central and GitHub Releases.
+
+### Fixed
+
+- Fixed GitHub Release notes author attribution in `.github/scripts/generate-release-notes.py` and `.github/workflows/release.yml` so commit authors are resolved to verified GitHub usernames (`@login`) via the GitHub API or `@users.noreply.github.com` emails, and fall back to plain display names without `@` instead of generating unintended `@<FirstName>` mentions.
+- Remediated all remaining transitive CVEs in the production CycloneDX SBOM (bringing `cupoftea-all` to 0 known advisories across all severities) and hardened SCA monitoring:
+  - Aligned `log4j-api` (`2.26.1`, CVE-2026-49844), `kerby-asn1` (`2.1.2`, CVE-2026-57914), `commons-configuration2` (`2.15.1`, CVE-2026-45205), and `nimbus-jose-jwt` (`9.37.4`, CVE-2025-53864) in root `<dependencyManagement>`, along with required upper-bound transitive pins `commons-lang3` (`3.20.0`), `commons-text` (`1.15.0`), and `commons-logging` (`1.3.6`).
+  - Excluded unused EOL embedded Jetty 9.4 (`org.eclipse.jetty:*`, `org.eclipse.jetty.websocket:*`) from `hadoop-common` and `hadoop-mapreduce-client-core` in `cupoftea-parquet`, eliminating `CVE-2026-2332`, `CVE-2026-10050`, `CVE-2026-6790`, and `CVE-2024-6763` from the published runtime dependency graph and clearing the now-obsolete suppressions in `.trivyignore.yaml`.
+  - Tightened the blocking Trivy SCA gate in `.github/workflows/sca.yml` from `HIGH,CRITICAL` to `MEDIUM,HIGH,CRITICAL` and added a `dependency-submission` job (`advanced-security/maven-dependency-submission-action`, SHA-pinned, non-PR events, `-pl !cupoftea-benchmark`) to submit the resolved Maven dependency graph to GitHub Dependency Graph for transitive Dependabot visibility.
+  - Eliminated the CodeQL `actions/untrusted-checkout-toctou` and `actions/untrusted-checkout` alerts in `.github/workflows/dependabot-semver-bump.yml` by removing `actions/checkout` and `mvn` execution completely and performing atomic fast-forward POM patch bumps in memory via the GitHub Git Data API.
+- Hardened parser and HTML rendering paths uncovered by SpotBugs + FindSecBugs and fuzzing review ([#353](https://github.com/cupoftea-labs/cupoftea/issues/353)):
+  - Replaced the ReDoS-prone `DOUBLE_PATTERN` regex in `CSVImporter` (`cupoftea-csv`) with a linear-time, allocation-free `matchesDoubleSyntax` parser.
+  - Sanitized `TableHtmlConfiguration.getTableId()` in `TableHtmlRenderer` (`cupoftea-core`) to strict `[A-Za-z0-9_-]+` identifiers (falling back to a generated `cot-tbl-*` ID) to prevent HTML/CSS/JS injection.
+  - Guarded `ParquetImporter.importFromInputFile` (`cupoftea-parquet`) against negative or oversized footer `recordCount` pre-allocation DoS by rejecting negative counts and capping initial vector capacity at `1_000_000` (while still growing dynamically as rows are read).
+- Hardened Java serialization invariants and error/log hygiene across modules ([#357](https://github.com/cupoftea-labs/cupoftea/issues/357)):
+  - **Serialization Audit (`cupoftea-core`)**: Preserved `NA` singleton identity via `readResolve()`, materialized vector-backed `Row` values during `writeObject` with defensive unmodifiable `readObject`, added invariant validation in `Schema`, `Categorical`, and `ColumnVector`, and blocked serialization/deserialization on live DataFrame views and accessors (`ILoc`, `Loc`, `ColumnRef`, `StringAccessor`, `TemporalAccessor`).
+  - **Error & Log Hygiene (`cupoftea-sql`, `cupoftea-storage`, `cupoftea-csv`, `cupoftea-parquet`, `cupoftea-json`, `cupoftea-xml`, `cupoftea-excel`, `cupoftea-core`)**: Delegated `SqlTypeMapping.sanitizeSqlErrorMessage` to `ErrorSanitizer.sanitizeMessage`, sanitized zero-date JDBC exceptions, redacted URI userinfo and presigned/SAS query secrets in storage and CSV/Parquet readers/writers, and bounded/sanitized propagated parser error messages.
+- Quoted Mermaid flowchart node labels containing brackets (`[]`) and parentheses (`()`) in [docs/index.md](docs/index.md) and [docs/formats/overview.md](docs/formats/overview.md) to fix Mermaid 11 syntax errors on the documentation site.
+- Hardened format parsers and SQL/JSON/Excel I/O against untrusted-input vulnerabilities ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)):
+  - **XXE Prevention (`cupoftea-excel`, `cupoftea-xml`)**: Added internal `ExcelImporter.createSecureSaxParserFactory()` disabling DTDs, external entities, and XInclude in both `ExcelImporter` and `ExcelLazySource`; explicitly disabled `ACCESS_EXTERNAL_DTD` and `ACCESS_EXTERNAL_SCHEMA` in `XmlFormatReader` and `XmlLazySource`.
+  - **SQL Injection & Error Hygiene (`cupoftea-sql`)**: Added `SqlTypeMapping.validateTableIdentifier(String)` (supporting Unicode, `#temp`, `"..."`, `` `...` ``, and `[...]` while rejecting injection delimiters/comments), `SqlTypeMapping.formatColumnIdentifier(String)` (safely quoting reserved keywords, whitespace, and non-simple column identifiers in `CREATE TABLE` / `INSERT INTO`), proper unquoting in `SqlExporter.checkTableExists`, and `SqlTypeMapping.sanitizeSqlErrorMessage(String)` to redact embedded credentials from JDBC exception messages.
 
 ## [0.36.0] - 2026-12-03
 
