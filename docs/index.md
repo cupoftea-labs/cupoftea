@@ -269,7 +269,7 @@ Measured on **Apple Silicon (8-core, 24 GB RAM), OpenJDK 21, JMH 1.37** (lower i
   <rect x="210" y="246" width="40" height="16" rx="4" fill="var(--cot-bar-primary)"/>
   <text x="260" y="258" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="var(--cot-bar-primary)">2.11 s (Pure Java, 1B out-of-core: 31.12 s)</text>
 </svg>
-<p class="cot-chart-caption">Reproduce locally: <code>mvn clean package -pl cupoftea-benchmark -am -DskipTests &amp;&amp; java --add-opens=java.base/java.nio=ALL-UNNAMED -jar cupoftea-benchmark/target/benchmarks.jar competitive</code> · <a href="community/benchmarks/">Full methodology &amp; scaling tables &rarr;</a></p>
+<p class="cot-chart-caption">Internal JMH &amp; 1BRC reference measurements on Apple Silicon / OpenJDK 21 · <a href="getting-started/comparisons/">Architectural comparisons &amp; migration guide &rarr;</a></p>
 </div>
 
 ---

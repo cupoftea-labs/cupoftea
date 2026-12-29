@@ -27,7 +27,7 @@ Choosing a tabular data engine on the JVM depends on your workload: in-process m
 ### CupOfTea vs. Tablesaw
 
 **Choose CupOfTea when:**
-- You need higher throughput on filtering, aggregations, and large CSV/Parquet ingestion (up to **17× faster** on parallel filter and **5.2× faster** on GroupBy at 100k rows; handles 100M+ row 1BRC streaming where Tablesaw hits OOM — see [Benchmarks](../community/benchmarks.md)).
+- You need higher throughput on filtering, aggregations, and large CSV/Parquet ingestion (up to **17× faster** on parallel filter and **5.2× faster** on GroupBy at 100k rows; handles 100M+ row 1BRC streaming where Tablesaw hits OOM).
 - You want strict, zero-bloat modularity (`cupoftea-core` has no heavy transitive dependencies; add `cupoftea-parquet`, `cupoftea-sql`, or `cupoftea-storage` independently via SPI).
 - You need first-class `BigDecimal` (`Schema.DECIMAL`), Java Records/DTO mapping, and streaming JDBC → Parquet sinks.
 

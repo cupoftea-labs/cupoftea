@@ -148,9 +148,9 @@ jobs:
           rm -rf release-assets
           mkdir -p release-assets
 
-          # Gather release JARs from target directories (excluding internal benchmark artifacts)
+          # Gather release JARs from target directories
           for jar in cupoftea-*/target/*.jar target/*.jar; do
-            if [ -f "$jar" ] && [[ ! "$jar" == *"original-"* ]] && [[ ! "$jar" == *"benchmark"* ]]; then
+            if [ -f "$jar" ] && [[ ! "$jar" == *"original-"* ]]; then
               cp "$jar" release-assets/
             fi
           done

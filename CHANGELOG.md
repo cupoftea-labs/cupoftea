@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- Removed `cupoftea-benchmark` module, `benchmarks/` directory (including `benchmarks/polars/requirements.txt`), `.github/workflows/benchmarks.yml`, `docs/community/benchmarks.md`, and competitor/JMH dependencies (`tech.tablesaw:tablesaw-core`, `org.openjdk.jmh`) from the public repository (migrated to a private benchmarking repository), eliminating third-party benchmark vulnerability alerts (`PYSEC-2024-161`, `PYSEC-2026-113`) and simplifying the Maven reactor and CI workflows.
+
 ### Changed
 
 - Pinned documentation CI Python and Node.js dependencies by cryptographic hash to satisfy OpenSSF Scorecard `Pinned-Dependencies`:

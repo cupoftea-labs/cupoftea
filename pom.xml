@@ -6,7 +6,7 @@
 
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-parent</artifactId>
-    <version>0.39.2</version>
+    <version>0.39.3</version>
     <packaging>pom</packaging>
 
     <name>CupOfTea Parent</name>
@@ -55,7 +55,6 @@
         <module>cupoftea-sql</module>
         <module>cupoftea-storage</module>
         <module>cupoftea-all</module>
-        <module>cupoftea-benchmark</module>
     </modules>
 
     <properties>
@@ -63,7 +62,7 @@
         <maven.compiler.target>17</maven.compiler.target>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <project.build.outputTimestamp>2026-12-29T16:07:49Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-29T16:18:37Z</project.build.outputTimestamp>
 
         <cupoftea.version>${project.version}</cupoftea.version>
         <lombok.version>1.18.48</lombok.version>
@@ -101,8 +100,6 @@
         <nimbus-jose-jwt.version>9.37.4</nimbus-jose-jwt.version>
         <org.json.version>20260719</org.json.version>
         <arrow.version>18.2.0</arrow.version>
-        <jmh.version>1.37</jmh.version>
-        <tablesaw.version>0.43.1</tablesaw.version>
         <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
         <findsecbugs.version>1.14.0</findsecbugs.version>
         <jazzer.version>0.30.0</jazzer.version>
@@ -180,31 +177,6 @@
                 <groupId>io.github.cupoftea-labs</groupId>
                 <artifactId>cupoftea-all</artifactId>
                 <version>${cupoftea.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.cupoftea-labs</groupId>
-                <artifactId>cupoftea-benchmark</artifactId>
-                <version>${cupoftea.version}</version>
-            </dependency>
-
-            <!-- JMH Benchmarking -->
-            <dependency>
-                <groupId>org.openjdk.jmh</groupId>
-                <artifactId>jmh-core</artifactId>
-                <version>${jmh.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.openjdk.jmh</groupId>
-                <artifactId>jmh-generator-annprocess</artifactId>
-                <version>${jmh.version}</version>
-                <scope>provided</scope>
-            </dependency>
-
-            <!-- Comparative Benchmarks -->
-            <dependency>
-                <groupId>tech.tablesaw</groupId>
-                <artifactId>tablesaw-core</artifactId>
-                <version>${tablesaw.version}</version>
             </dependency>
 
             <!-- Annotations & Lombok -->

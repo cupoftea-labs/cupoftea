@@ -75,7 +75,7 @@ jobs:
       run: mvn -B artifact:check-buildplan --file pom.xml
 
     - name: Reference build (install)
-      run: mvn -B clean install -pl '!cupoftea-benchmark' -DskipTests -Dspotbugs.skip=true -Dcyclonedx.skip=true --file pom.xml
+      run: mvn -B clean install -DskipTests -Dspotbugs.skip=true -Dcyclonedx.skip=true --file pom.xml
 
     - name: Rebuild and compare bit-for-bit reproducibility
-      run: mvn -B clean package artifact:compare -pl '!cupoftea-benchmark' -DskipTests -Dspotbugs.skip=true -Dcyclonedx.skip=true -Dcompare.fail=true --file pom.xml
+      run: mvn -B clean package artifact:compare -DskipTests -Dspotbugs.skip=true -Dcyclonedx.skip=true -Dcompare.fail=true --file pom.xml
