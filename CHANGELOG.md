@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Pinned documentation CI Python and Node.js dependencies by cryptographic hash to satisfy OpenSSF Scorecard `Pinned-Dependencies`:
+  - Generated hash-pinned `.github/requirements/docs.txt` from `.github/requirements/docs.in` via `uv pip compile --generate-hashes --universal` and updated `.github/workflows/deploy-docs.yml` and `.github/workflows/docs-check.yml` to install with `pip install --require-hashes -r .github/requirements/docs.txt` (removing unpinned `pip install --upgrade pip`).
+  - Added `.github/scripts/mermaid/package.json` and `package-lock.json` and updated `.github/workflows/docs-check.yml` to use `npm ci` instead of `npm install` for Mermaid diagram validation.
 - Automated documentation version synchronization in `.github/scripts/prepare-release.py`: running `--apply` now updates CupOfTea version references across `README.md` and `docs/` (Maven XML, Gradle, JBang, `Maven Central vX.Y.Z` pill, latest release callouts, SLSA attestation examples, and `docs/llms.txt`, while preserving historical changelog entries) and regenerates `docs/llms-full.txt` via `.github/scripts/generate-llms-full.py` (can be bypassed with `--skip-docs`), covered by unit tests in `.github/scripts/test_prepare_release.py`.
 
 ## [0.39.0] - 2026-12-29

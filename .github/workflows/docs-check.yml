@@ -11,6 +11,8 @@ on:
       - 'mkdocs.yml'
       - '.github/workflows/docs-check.yml'
       - '.github/workflows/deploy-docs.yml'
+      - '.github/requirements/docs.txt'
+      - '.github/scripts/mermaid/**'
       - '.github/scripts/validate-mermaid.mjs'
       - '.github/scripts/generate-llms-full.py'
   push:
@@ -20,6 +22,8 @@ on:
       - 'docs/**'
       - 'mkdocs.yml'
       - '.github/workflows/docs-check.yml'
+      - '.github/requirements/docs.txt'
+      - '.github/scripts/mermaid/**'
       - '.github/scripts/validate-mermaid.mjs'
       - '.github/scripts/generate-llms-full.py'
   workflow_dispatch:
@@ -54,8 +58,7 @@ jobs:
 
       - name: Install MkDocs Material with Social Cards support
         run: |
-          python -m pip install --upgrade pip
-          pip install "mkdocs-material[imaging]>=9.5,<10"
+          pip install --require-hashes -r .github/requirements/docs.txt
 
       - name: Verify llms.txt and llms-full.txt freshness
         run: |
@@ -64,8 +67,8 @@ jobs:
 
       - name: Validate Mermaid diagrams (Mermaid v11)
         run: |
-          npm install --no-save --prefix /tmp/mermaid-check mermaid@11.17.2 jsdom@31.3.0 dompurify@3.5.2
-          MERMAID_NODE_MODULES=/tmp/mermaid-check/node_modules node .github/scripts/validate-mermaid.mjs
+          npm ci --prefix .github/scripts/mermaid --no-audit --no-fund
+          MERMAID_NODE_MODULES="$PWD/.github/scripts/mermaid/node_modules" node .github/scripts/validate-mermaid.mjs
 
       - name: Build Documentation Site (Strict)
         run: |

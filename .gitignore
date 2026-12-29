@@ -41,6 +41,9 @@ build/
 __pycache__/
 *.py[cod]
 
+### Node.js ###
+node_modules/
+
 ### Documentation Site Build ###
 # MkDocs build & plugin cache
 site/
