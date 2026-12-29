@@ -107,6 +107,7 @@ jobs:
         id: extract_notes
         env:
           TAG: ${{ steps.get_version.outputs.TAG_NAME }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "Generating comprehensive release notes for $TAG..."
           python3 .github/scripts/generate-release-notes.py \
