@@ -1,0 +1,5 @@
+# Direct documentation build dependencies for MkDocs Material (with Social Cards).
+# Regenerate the hash-pinned lockfile with:
+#   uv pip compile --generate-hashes --universal --python-version 3.12 \
+#     .github/requirements/docs.in -o .github/requirements/docs.txt
+mkdocs-material[imaging]>=9.5,<10
