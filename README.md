@@ -2,6 +2,7 @@
 
 [![Java CI with Maven](https://github.com/cupoftea-labs/cupoftea/actions/workflows/maven.yaml/badge.svg)](https://github.com/cupoftea-labs/cupoftea/actions/workflows/maven.yaml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/cupoftea-labs/cupoftea/badge)](https://scorecard.dev/viewer/?uri=github.com/cupoftea-labs/cupoftea)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/19037/badge)](https://www.bestpractices.dev/projects/19037)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.cupoftea-labs/cupoftea-parent.svg?label=Maven%20Central)](https://central.sonatype.com/namespace/io.github.cupoftea-labs)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
