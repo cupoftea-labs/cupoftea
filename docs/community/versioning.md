@@ -8,7 +8,7 @@ description: CupOfTea Semantic Versioning 2.0.0 policy, Keep a Changelog workflo
 CupOfTea adheres to [Semantic Versioning 2.0.0](https://semver.org/) and follows [Keep a Changelog](https://keepachangelog.com/).
 
 - **Latest Maven Central Release:** `v0.36.0` (December 2026) — [GitHub Releases](https://github.com/cupoftea-labs/cupoftea/releases) · [Maven Central](https://central.sonatype.com/namespace/io.github.cupoftea-labs)
-- **Active Development Branch:** `develop` (SNAPSHOTs published automatically to GitHub Packages)
+- **Active Development Branch:** `develop` (integration branch for pull requests)
 - **Release Branch:** `master` (triggers Maven Central publication and GitHub Release)
 
 ---

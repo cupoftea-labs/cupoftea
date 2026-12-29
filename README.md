@@ -3,7 +3,6 @@
 [![Java CI with Maven](https://github.com/cupoftea-labs/cupoftea/actions/workflows/maven.yaml/badge.svg)](https://github.com/cupoftea-labs/cupoftea/actions/workflows/maven.yaml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/cupoftea-labs/cupoftea/badge)](https://scorecard.dev/viewer/?uri=github.com/cupoftea-labs/cupoftea)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.cupoftea-labs/cupoftea-parent.svg?label=Maven%20Central)](https://central.sonatype.com/namespace/io.github.cupoftea-labs)
-[![GitHub Packages](https://img.shields.io/badge/GitHub%20Packages-SNAPSHOT-blue)](https://github.com/cupoftea-labs/cupoftea/packages)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
 CupOfTea is a lightweight library for data manipulation in Java. It provides a simple and efficient API to work with large structured datasets, enabling operations such as filtering, aggregation, joining, and data analysis.
