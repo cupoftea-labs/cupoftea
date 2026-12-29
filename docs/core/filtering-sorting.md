@@ -1,10 +1,15 @@
+---
+title: Filtering & Sorting — CupOfTea Java DataFrame
+description: NA-safe row filtering, dropna, fillna, and multi-column sorting with nulls-last ordering in CupOfTea.
+---
+
 # Filtering & Sorting
 
 CupOfTea provides intuitive methods for filtering and ordering records.
 
 ---
 
-## 🔍 Row Filtering
+## Row Filtering
 
 Filtering takes a predicate lambda `IFilter` operating on an immutable `Row`:
 
@@ -29,18 +34,19 @@ CupOfTea imputed = df.copy().fillna("N/A");
 
 ---
 
-## ↕️ Sorting & Ordering
+## Sorting & Ordering
 
 Sort rows by one or more columns with ascending or descending order.
 
 ```java
 import com.cupoftea.utils.interfaces.Order;
+import com.cupoftea.utils.interfaces.Orderer;
 
 // Sort ascending by age
-CupOfTea sortedByAge = df.orderBy("age", Order.ASCENDING);
+CupOfTea sortedByAge = df.orderBy(new Orderer("age", Order.ASCENDING));
 
 // Sort descending by score
-CupOfTea topScorers = df.orderBy("score", Order.DESCENDING);
+CupOfTea topScorers = df.orderBy(new Orderer("score", Order.DESCENDING));
 ```
 
 ### Null Value Ordering

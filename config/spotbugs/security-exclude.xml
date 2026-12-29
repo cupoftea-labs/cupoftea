@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter
+        xmlns="https://github.com/spotbugs/filter/3.0.0"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
+    <!--
+        Documented false-positive exclusions for SpotBugs + FindSecBugs security analysis.
+        Policy:
+          - Every exclusion MUST be restricted to the exact class(es) and exact bug pattern(s)
+            that produce the verified false positive (no global or package-wide wildcards).
+          - Review this file periodically (e.g., on each minor release or SpotBugs/FindSecBugs
+            upgrade) to prune stale entries and re-verify security assumptions.
+    -->
+
+    <!--
+        PATH_TRAVERSAL_IN: CupOfTea is a file/data I/O library whose public API intentionally
+        accepts caller-supplied file paths (File / Path / String).
+    -->
+    <Match>
+        <Or>
+            <Class name="com.cupoftea.CupOfTea"/>
+            <Class name="com.cupoftea.arrow.ArrowFormatReader"/>
+            <Class name="com.cupoftea.arrow.ArrowFormatWriter"/>
+            <Class name="com.cupoftea.arrow.FeatherFormatReader"/>
+            <Class name="com.cupoftea.arrow.FeatherFormatWriter"/>
+            <Class name="com.cupoftea.csv.CsvFormatReader"/>
+            <Class name="com.cupoftea.csv.CsvFormatScanner"/>
+            <Class name="com.cupoftea.csv.CsvFormatWriter"/>
+            <Class name="com.cupoftea.excel.ExcelFormatReader"/>
+            <Class name="com.cupoftea.excel.ExcelFormatScanner"/>
+            <Class name="com.cupoftea.excel.ExcelFormatWriter"/>
+            <Class name="com.cupoftea.html.HtmlFormatReader"/>
+            <Class name="com.cupoftea.io.DataFrameReader"/>
+            <Class name="com.cupoftea.io.DataFrameReader$FormatReaderSpec"/>
+            <Class name="com.cupoftea.io.DataFrameScanner"/>
+            <Class name="com.cupoftea.io.DataFrameWriter"/>
+            <Class name="com.cupoftea.io.LazyDataFrameWriter"/>
+            <Class name="com.cupoftea.io.ParquetOperations$ParquetConcatBuilder"/>
+            <Class name="com.cupoftea.json.JsonFormatReader"/>
+            <Class name="com.cupoftea.json.JsonFormatScanner"/>
+            <Class name="com.cupoftea.json.JsonFormatWriter"/>
+            <Class name="com.cupoftea.parquet.ParquetFormatReader"/>
+            <Class name="com.cupoftea.parquet.ParquetFormatScanner"/>
+            <Class name="com.cupoftea.parquet.ParquetFormatWriter"/>
+            <Class name="com.cupoftea.parquet.ParquetStreamingWriter"/>
+            <Class name="com.cupoftea.plot.Chart"/>
+            <Class name="com.cupoftea.xml.XmlFormatReader"/>
+            <Class name="com.cupoftea.xml.XmlFormatScanner"/>
+            <Class name="com.cupoftea.xml.XmlFormatWriter"/>
+            <Class name="com.cupoftea.yaml.YamlFormatReader"/>
+            <Class name="com.cupoftea.yaml.YamlFormatWriter"/>
+        </Or>
+        <Bug pattern="PATH_TRAVERSAL_IN"/>
+    </Match>
+
+    <!--
+        IMPROPER_UNICODE: Non-security ASCII/Locale.ROOT case normalization in parsers,
+        enum lookups, error redaction, and SQL type mapping.
+    -->
+    <Match>
+        <Or>
+            <Class name="com.cupoftea.arrow.ArrowFormatReader"/>
+            <Class name="com.cupoftea.arrow.ArrowFormatWriter"/>
+            <Class name="com.cupoftea.csv.fast.FastCsvReader"/>
+            <Class name="com.cupoftea.csv.fast.SimdDetector"/>
+            <Class name="com.cupoftea.csv.lazy.MemoryAdvisor"/>
+            <Class name="com.cupoftea.excel.lazy.ExcelLazySource"/>
+            <Class name="com.cupoftea.importers.CSVImporter"/>
+            <Class name="com.cupoftea.importers.ExcelImporter"/>
+            <Class name="com.cupoftea.importers.HTMLImporter"/>
+            <Class name="com.cupoftea.sql.SqlTypeMapping"/>
+            <Class name="com.cupoftea.storage.cloud.CloudStorageFileSystem"/>
+            <Class name="com.cupoftea.storage.http.HttpStorageFileSystem"/>
+            <Class name="com.cupoftea.table.AsOfDirection"/>
+            <Class name="com.cupoftea.table.ConcatAxis"/>
+            <Class name="com.cupoftea.table.DataFrame"/>
+            <Class name="com.cupoftea.table.JoinType"/>
+            <Class name="com.cupoftea.table.Row"/>
+            <Class name="com.cupoftea.table.converters.BooleanConverter"/>
+            <Class name="com.cupoftea.utils.ErrorSanitizer"/>
+            <Class name="com.cupoftea.xml.XmlFormatReader"/>
+            <Class name="com.cupoftea.xml.lazy.XmlLazySource"/>
+        </Or>
+        <Bug pattern="IMPROPER_UNICODE"/>
+    </Match>
+
+    <!--
+        PREDICTABLE_RANDOM: Statistical sampling (DataFrame.sample) intentionally uses
+        non-cryptographic pseudorandomness for reproducible seeds.
+    -->
+    <Match>
+        <Class name="com.cupoftea.table.DataFrame"/>
+        <Bug pattern="PREDICTABLE_RANDOM"/>
+    </Match>
+
+    <!--
+        DESERIALIZATION_GADGET: Java Serialization on Row, Schema, and ColumnVector was
+        audited and hardened in #357 (readObject invariant validation + ObjectInputFilter).
+    -->
+    <Match>
+        <Or>
+            <Class name="com.cupoftea.table.Row"/>
+            <Class name="com.cupoftea.table.Schema"/>
+            <Class name="com.cupoftea.table.vector.ColumnVector"/>
+        </Or>
+        <Bug pattern="DESERIALIZATION_GADGET"/>
+    </Match>
+
+    <!--
+        USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION / USO_UNSAFE_METHOD_SYNCHRONIZATION:
+        Internal registry reload/init and StringColumnVector copy helpers are not security boundaries.
+    -->
+    <Match>
+        <Or>
+            <Class name="com.cupoftea.io.FormatRegistry"/>
+            <Class name="com.cupoftea.jupyter.JupyterIntegration"/>
+            <Class name="com.cupoftea.plot.PlotRegistry"/>
+            <Class name="com.cupoftea.storage.StorageRegistry"/>
+        </Or>
+        <Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/>
+    </Match>
+    <Match>
+        <Class name="com.cupoftea.table.vector.StringColumnVector"/>
+        <Bug pattern="USO_UNSAFE_METHOD_SYNCHRONIZATION"/>
+    </Match>
+
+    <!--
+        POTENTIAL_XML_INJECTION: TableHtmlRenderer sanitizes tableId to strict [A-Za-z0-9_-]+
+        via sanitizeTableId() and escapes all cell/title/header content via escapeHtml().
+    -->
+    <Match>
+        <Class name="com.cupoftea.utils.TableHtmlRenderer"/>
+        <Bug pattern="POTENTIAL_XML_INJECTION"/>
+    </Match>
+
+    <!--
+        XXE_XMLREADER / XXE_XMLSTREAMREADER: XXE protections (disabling DTDs, external entities,
+        XInclude, and ACCESS_EXTERNAL_*) are enforced in helper factories which FindSecBugs cannot
+        verify inter-procedurally. Covered by dedicated XXE unit tests (#352).
+    -->
+    <Match>
+        <Or>
+            <Class name="com.cupoftea.excel.lazy.ExcelLazySource"/>
+            <Class name="com.cupoftea.importers.ExcelImporter"/>
+        </Or>
+        <Bug pattern="XXE_XMLREADER"/>
+    </Match>
+    <Match>
+        <Or>
+            <Class name="com.cupoftea.xml.XmlFormatReader"/>
+            <Class name="com.cupoftea.xml.lazy.XmlLazySource"/>
+            <Class name="com.cupoftea.xml.lazy.XmlLazySource$XmlPartitionReader"/>
+        </Or>
+        <Bug pattern="XXE_XMLSTREAMREADER"/>
+    </Match>
+
+    <!--
+        SQL_INJECTION_JDBC / SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE /
+        SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING:
+        cupoftea-sql intentionally executes caller-supplied JDBC queries and DDL/DML statements.
+        Table and column identifiers are validated/quoted via SqlTypeMapping (#352).
+    -->
+    <Match>
+        <Or>
+            <Class name="com.cupoftea.exporters.SqlExporter"/>
+            <Class name="com.cupoftea.importers.SqlImporter"/>
+            <Class name="com.cupoftea.sql.SqlLazySource"/>
+        </Or>
+        <Bug pattern="SQL_INJECTION_JDBC"/>
+    </Match>
+    <Match>
+        <Or>
+            <Class name="com.cupoftea.exporters.SqlExporter"/>
+            <Class name="com.cupoftea.importers.SqlImporter"/>
+            <Class name="com.cupoftea.sql.SqlFormatReader"/>
+            <Class name="com.cupoftea.sql.SqlLazySource"/>
+        </Or>
+        <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE"/>
+    </Match>
+    <Match>
+        <Class name="com.cupoftea.exporters.SqlExporter"/>
+        <Bug pattern="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING"/>
+    </Match>
+
+    <!--
+        URLCONNECTION_SSRF_FD: cupoftea-storage HTTP/Cloud filesystem implementations
+        intentionally connect to caller-provided storage URLs/endpoints.
+    -->
+    <Match>
+        <Or>
+            <Class name="com.cupoftea.storage.cloud.CloudStorageFileSystem"/>
+            <Class name="com.cupoftea.storage.cloud.CloudStorageFileSystem$1"/>
+            <Class name="com.cupoftea.storage.http.HttpRangeSeekableByteChannel"/>
+            <Class name="com.cupoftea.storage.http.HttpStorageFileSystem"/>
+            <Class name="com.cupoftea.storage.http.HttpStorageFileSystem$1"/>
+        </Or>
+        <Bug pattern="URLCONNECTION_SSRF_FD"/>
+    </Match>
+</FindBugsFilter>

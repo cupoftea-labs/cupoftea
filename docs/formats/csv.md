@@ -11,7 +11,7 @@ Starting in **v0.16.0** (and accelerated with SIMD in **v0.17.0**), CupOfTea fea
 <dependency>
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-csv</artifactId>
-    <version>0.17.0</version>
+    <version>0.36.0</version>
 </dependency>
 ```
 

@@ -119,6 +119,7 @@ public class CSVExporter {
         byte[] stringNullBytes = this.configuration.getStringNull().getBytes(StandardCharsets.UTF_8);
         byte[] quoteBytes = this.configuration.getQuoteString().getBytes(StandardCharsets.UTF_8);
         var quoteBehaviour = this.configuration.getQuoteBehaviour();
+        boolean sanitizeFormulas = this.configuration.isSanitizeFormulas();
 
         // Precompute header bytes if needed
         byte[] headerBytes = null;
@@ -129,9 +130,10 @@ public class CSVExporter {
                     hOut.writeBytes(delimiterBytes);
                 }
                 Column col = headers.get(c);
-                boolean quote = shouldQuote(quoteBehaviour, true, isNum(col.columnType()), isStr(col.columnType()), col.columnName() != null);
+                String colName = sanitizeFormulas ? sanitizeFormula(col.columnName()) : col.columnName();
+                boolean quote = shouldQuote(quoteBehaviour, true, isNum(col.columnType()), isStr(col.columnType()), colName != null);
                 if (quote && quoteBytes.length > 0) hOut.writeBytes(quoteBytes);
-                hOut.writeAsciiOrUtf8(col.columnName());
+                hOut.writeAsciiOrUtf8(colName);
                 if (quote && quoteBytes.length > 0) hOut.writeBytes(quoteBytes);
             }
             hOut.writeBytes(lineEndBytes);
@@ -216,10 +218,13 @@ public class CSVExporter {
                             int[] offsets = strVec.getOffsets();
                             int startOffset = offsets[r];
                             int len = offsets[r + 1] - startOffset;
+                            if (sanitizeFormulas && len > 0 && isFormulaPrefixByte(rawBytes[startOffset])) {
+                                out.write('\'');
+                            }
                             out.write(rawBytes, startOffset, len);
                         } else {
                             String s = strVec.getString(r);
-                            if (s != null) out.writeAsciiOrUtf8(s);
+                            if (s != null) out.writeAsciiOrUtf8(sanitizeFormulas ? sanitizeFormula(s) : s);
                             else out.writeBytes(stringNullBytes);
                         }
                         if (quote && quoteBytes.length > 0) out.writeBytes(quoteBytes);
@@ -228,7 +233,7 @@ public class CSVExporter {
                         String s = obj != null ? obj.toString() : null;
                         boolean quote = shouldQuote(quoteBehaviour, false, isNumCol[c], isStrCol[c], s != null);
                         if (quote && quoteBytes.length > 0) out.writeBytes(quoteBytes);
-                        if (s != null) out.writeAsciiOrUtf8(s);
+                        if (s != null) out.writeAsciiOrUtf8(sanitizeFormulas && !isNumCol[c] ? sanitizeFormula(s) : s);
                         else out.writeBytes(stringNullBytes);
                         if (quote && quoteBytes.length > 0) out.writeBytes(quoteBytes);
                     } else {
@@ -236,7 +241,7 @@ public class CSVExporter {
                         String s = obj != null ? obj.toString() : null;
                         boolean quote = shouldQuote(quoteBehaviour, false, isNumCol[c], isStrCol[c], s != null);
                         if (quote && quoteBytes.length > 0) out.writeBytes(quoteBytes);
-                        if (s != null) out.writeAsciiOrUtf8(s);
+                        if (s != null) out.writeAsciiOrUtf8(sanitizeFormulas && !isNumCol[c] ? sanitizeFormula(s) : s);
                         else out.writeBytes(stringNullBytes);
                         if (quote && quoteBytes.length > 0) out.writeBytes(quoteBytes);
                     }
@@ -258,6 +263,25 @@ public class CSVExporter {
                 fc.write(ByteBuffer.wrap(headerBytes));
             }
         }
+    }
+
+    private static boolean isFormulaPrefixByte(byte b) {
+        return b == '=' || b == '+' || b == '-' || b == '@' || b == '\t' || b == '\r';
+    }
+
+    /**
+     * Neutralizes spreadsheet formula injection (CWE-1236) by prefixing values starting with
+     * {@code =}, {@code +}, {@code -}, {@code @}, {@code \t}, or {@code \r} with a single quote.
+     */
+    public static String sanitizeFormula(String value) {
+        if (value == null || value.isEmpty()) {
+            return value;
+        }
+        char first = value.charAt(0);
+        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+            return "'" + value;
+        }
+        return value;
     }
 
     private static boolean isNum(Class<?> type) {
@@ -292,6 +316,7 @@ public class CSVExporter {
         String stringNull = this.configuration.getStringNull();
         String quoteStr = this.configuration.getQuoteString();
         var quoteBehaviour = this.configuration.getQuoteBehaviour();
+        boolean sanitizeFormulas = this.configuration.isSanitizeFormulas();
 
         // Precompute header string if needed
         String headerLine = null;
@@ -302,7 +327,8 @@ public class CSVExporter {
                     sbHeader.append(delimiter);
                 }
                 Column col = headers.get(c);
-                sbHeader.append(prepareFieldValue(col.columnName(), col.columnType(), true));
+                String colName = sanitizeFormulas ? sanitizeFormula(col.columnName()) : col.columnName();
+                sbHeader.append(prepareFieldValue(colName, col.columnType(), true));
             }
             sbHeader.append(lineEnd);
             headerLine = sbHeader.toString();
@@ -399,6 +425,9 @@ public class CSVExporter {
                     }
                 } else if (vec instanceof StringColumnVector strVec) {
                     String strVal = strVec.getString(r);
+                    if (sanitizeFormulas && strVal != null) {
+                        strVal = sanitizeFormula(strVal);
+                    }
                     boolean quote;
                     switch (quoteBehaviour) {
                         case ALL, ALL_BUT_NUMBERS, ALL_BUT_NULL, STRING_ONLY -> quote = true;
@@ -412,6 +441,9 @@ public class CSVExporter {
                 } else if (vec != null) {
                     Object obj = vec.getObject(r);
                     String val = (obj != null) ? obj.toString() : null;
+                    if (sanitizeFormulas && val != null && !isNumCol[c]) {
+                        val = sanitizeFormula(val);
+                    }
                     boolean quote;
                     switch (quoteBehaviour) {
                         case ALL -> quote = true;
@@ -429,6 +461,9 @@ public class CSVExporter {
                     // Fallback to row object if no column vector
                     Object obj = this.dataFrame.getRow(r).get(headers.get(c).columnName());
                     String val = (obj != null) ? obj.toString() : null;
+                    if (sanitizeFormulas && val != null && !isNumCol[c]) {
+                        val = sanitizeFormula(val);
+                    }
                     lineBuf.append(prepareFieldValue(val, headers.get(c).columnType(), false));
                 }
             }

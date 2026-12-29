@@ -138,7 +138,7 @@ public class SqlPartitionReader implements PartitionReader {
             }
             return new CupOfTea(new DataFrame(vectors));
         } catch (SQLException e) {
-            throw new IOException("Failed reading batch from JDBC ResultSet: " + e.getMessage(), e);
+            throw new IOException("Failed reading batch from JDBC ResultSet: " + SqlTypeMapping.sanitizeSqlErrorMessage(e.getMessage()), e);
         }
     }
 
@@ -173,7 +173,7 @@ public class SqlPartitionReader implements PartitionReader {
             }
         }
         if (firstError != null) {
-            throw new IOException("Failed closing JDBC resources: " + firstError.getMessage(), firstError);
+            throw new IOException("Failed closing JDBC resources: " + SqlTypeMapping.sanitizeSqlErrorMessage(firstError.getMessage()), firstError);
         }
     }
 }

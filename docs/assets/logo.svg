@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="CupOfTea Logo">
+  <!-- Steam wisps -->
+  <path d="M44 36 C41 29, 47 23, 44 16" stroke="#8B9E7C" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M58 33 C55 25, 61 19, 58 12" stroke="#8B9E7C" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M72 36 C69 29, 75 23, 72 16" stroke="#8B9E7C" stroke-width="4.2" stroke-linecap="round"/>
+
+  <!-- Cup handle -->
+  <path d="M96 58 C113 58, 114 82, 95 88" stroke="#4E5F46" stroke-width="5" stroke-linecap="round" fill="none"/>
+
+  <!-- Cup body -->
+  <path d="M22 52 C22 86, 36 106, 60 106 C84 106, 98 86, 98 52 Z" fill="#F9F7F1" stroke="#4E5F46" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- Tea surface -->
+  <ellipse cx="60" cy="52" rx="38" ry="10.5" fill="#F9F7F1" stroke="#4E5F46" stroke-width="4.5"/>
+  <ellipse cx="60" cy="53" rx="31" ry="6.5" fill="#B6885A"/>
+  <path d="M36 53 C46 57, 74 57, 84 53" stroke="#8C6239" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+
+  <!-- Subtle cup shading -->
+  <path d="M31 66 C34 86, 44 98, 56 101" stroke="#E6E1D3" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Sage tea leaf wrapping bottom right -->
+  <path d="M64 103 C67 80, 86 68, 102 68 C100 88, 86 104, 64 103 Z" fill="#8B9E7C" stroke="#4E5F46" stroke-width="4.2" stroke-linejoin="round"/>
+  <path d="M67 101 C76 90, 86 80, 96 73" stroke="#4E5F46" stroke-width="3" stroke-linecap="round"/>
+</svg>
