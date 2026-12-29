@@ -6,7 +6,7 @@
 
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-parent</artifactId>
-    <version>0.38.13</version>
+    <version>0.38.14</version>
     <packaging>pom</packaging>
 
     <name>CupOfTea Parent</name>
@@ -63,7 +63,7 @@
         <maven.compiler.target>17</maven.compiler.target>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <project.build.outputTimestamp>2026-12-29T02:52:38Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-29T03:00:26Z</project.build.outputTimestamp>
 
         <cupoftea.version>${project.version}</cupoftea.version>
         <lombok.version>1.18.48</lombok.version>
@@ -634,6 +634,11 @@
                                             <exclude>com.fasterxml.jackson.core:jackson-databind:(,2.15.0)</exclude>
                                             <!-- guava < 32.0.0-jre is vulnerable to CVE-2023-2976 / CVE-2020-8908 -->
                                             <exclude>com.google.guava:guava:(,32.0.0-jre)</exclude>
+                                            <!-- Embedded Jetty 9.4 (EOL) from hadoop-common/hadoop-yarn-client is unused in production and causes recurring CVEs -->
+                                            <exclude>org.eclipse.jetty:*:*:*:compile</exclude>
+                                            <exclude>org.eclipse.jetty:*:*:*:runtime</exclude>
+                                            <exclude>org.eclipse.jetty.websocket:*:*:*:compile</exclude>
+                                            <exclude>org.eclipse.jetty.websocket:*:*:*:runtime</exclude>
                                         </excludes>
                                     </bannedDependencies>
                                 </rules>

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added `org.eclipse.jetty:*` and `org.eclipse.jetty.websocket:*` (`compile`/`runtime` scopes) to `maven-enforcer-plugin` `bannedDependencies` in root `pom.xml` to prevent future dependency updates from reintroducing EOL Jetty 9.4 into the published classpath.
+
 - Security policy and coordinated vulnerability disclosure process in [SECURITY.md](SECURITY.md), documenting supported `0.x` versions, GitHub Private Vulnerability Reporting as the primary reporting channel, 48h–72h acknowledgment and 90-day coordinated disclosure timelines, scope, and links to runtime security and release verification guides ([#348](https://github.com/cupoftea-labs/cupoftea/issues/348)).
 
 - Automated SCA vulnerability scanning with Trivy over the aggregate CycloneDX SBOM ([#350](https://github.com/cupoftea-labs/cupoftea/issues/350)):
