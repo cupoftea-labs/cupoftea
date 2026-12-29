@@ -10,6 +10,8 @@ Responsibilities:
    '## [X.Y.Z] - YYYY-MM-DD', leaving a clean '## [Unreleased]' header at the top.
 4. Optionally update pom.xml and all reactor submodules via Maven versions:set
    when --version, --patch, --minor, or --major is provided.
+5. Synchronize CupOfTea version references across README.md and docs/ (excluding
+   historical changelog entries) and regenerate docs/llms-full.txt.
 
 Usage:
   python3 .github/scripts/prepare-release.py --analyze
@@ -187,6 +189,96 @@ def update_output_timestamp(pom_path: Path, release_date: str) -> Optional[str]:
     return timestamp
 
 
+DOCS_SYNC_EXCLUDED_FILES = {
+    Path("docs/community/changelog.md"),
+    Path("docs/llms-full.txt"),
+}
+
+DOC_VERSION_PATTERNS = [
+    # Maven XML blocks for io.github.cupoftea-labs artifacts
+    re.compile(
+        r"(<groupId>io\.github\.cupoftea-labs</groupId>\s*<artifactId>cupoftea-[a-z-]+</artifactId>\s*<version>)"
+        r"\d+\.\d+\.\d+"
+        r"(</version>)"
+    ),
+    # Gradle / JBang / inline Maven coordinates
+    re.compile(r"(io\.github\.cupoftea-labs:cupoftea-[a-z-]+:)\d+\.\d+\.\d+"),
+    # Maven Central pill / badge text (e.g. "Maven Central v0.36.0")
+    re.compile(r"(Maven Central v)\d+\.\d+\.\d+"),
+    # Latest Maven Central Release callouts (with colon inside or outside **)
+    re.compile(r"(\*\*Latest Maven Central Release:?\*\*:?\s*`v?)\d+\.\d+\.\d+(`)"),
+    # docs/llms.txt latest stable release metadata
+    re.compile(r"(latest stable release:\s*`v?)\d+\.\d+\.\d+(`)"),
+    # SLSA attestation CLI artifact examples (e.g. cupoftea-core-0.36.0.jar, cupoftea-0.36.0-sbom.cdx.json)
+    re.compile(r"(cupoftea-(?:[a-z]+-)?)\d+\.\d+\.\d+(\.jar|-sbom\.cdx\.json)"),
+]
+
+VERSIONING_MONTH_PATTERN = re.compile(
+    r"(\*\*Latest Maven Central Release:\*\*\s*`v?\d+\.\d+\.\d+`\s*\()([A-Z][a-z]+ \d{4})(\))"
+)
+
+
+def _format_month_year(release_date: str) -> Optional[str]:
+    try:
+        parsed = date.fromisoformat(release_date)
+        return parsed.strftime("%B %Y")
+    except ValueError:
+        return None
+
+
+def update_doc_version_text(text: str, target_version: str, release_date: Optional[str] = None) -> str:
+    updated = text
+    for pattern in DOC_VERSION_PATTERNS:
+        if pattern.groups == 1:
+            updated = pattern.sub(rf"\g<1>{target_version}", updated)
+        else:
+            updated = pattern.sub(rf"\g<1>{target_version}\g<2>", updated)
+
+    if release_date:
+        month_year = _format_month_year(release_date)
+        if month_year:
+            updated = VERSIONING_MONTH_PATTERN.sub(rf"\g<1>{month_year}\g<3>", updated)
+
+    return updated
+
+
+def sync_docs_versions(repo_root: Path, target_version: str, release_date: str) -> List[Path]:
+    candidates: List[Path] = []
+    readme = repo_root / "README.md"
+    if readme.is_file():
+        candidates.append(readme)
+
+    docs_dir = repo_root / "docs"
+    if docs_dir.is_dir():
+        for path in sorted(docs_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if path.suffix not in {".md", ".txt"}:
+                continue
+            rel = path.relative_to(repo_root)
+            if rel in DOCS_SYNC_EXCLUDED_FILES:
+                continue
+            candidates.append(path)
+
+    modified: List[Path] = []
+    for path in candidates:
+        original = path.read_text(encoding="utf-8")
+        updated = update_doc_version_text(original, target_version, release_date)
+        if updated != original:
+            path.write_text(updated, encoding="utf-8")
+            modified.append(path.relative_to(repo_root))
+
+    return modified
+
+
+def regenerate_llms_full(repo_root: Path) -> bool:
+    generator = repo_root / ".github" / "scripts" / "generate-llms-full.py"
+    if not generator.is_file():
+        return False
+    res = subprocess.run([sys.executable, str(generator)], cwd=repo_root, check=False)
+    return res.returncode == 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Analyze or consolidate CHANGELOG.md ## [Unreleased] for a CupOfTea release."
@@ -205,6 +297,11 @@ def main() -> int:
     parser.add_argument("--changelog", default="CHANGELOG.md", help="Path to CHANGELOG.md")
     parser.add_argument("--pom", default="pom.xml", help="Path to root pom.xml")
     parser.add_argument("--base-ref", default="origin/master", help="Base ref for comparison")
+    parser.add_argument(
+        "--skip-docs",
+        action="store_true",
+        help="Skip synchronizing README.md / docs/ version references and regenerating docs/llms-full.txt",
+    )
     args = parser.parse_args()
 
     changelog_path = Path(args.changelog)
@@ -269,6 +366,19 @@ def main() -> int:
     new_timestamp = update_output_timestamp(pom_path, args.date)
     if new_timestamp:
         print(f"✅ Updated <project.build.outputTimestamp> in {pom_path} to {new_timestamp}")
+
+    if not args.skip_docs:
+        repo_root = pom_path.resolve().parent
+        updated_docs = sync_docs_versions(repo_root, target_version, args.date)
+        if updated_docs:
+            print(f"✅ Updated version references to {target_version} in {len(updated_docs)} doc file(s):")
+            for rel_path in updated_docs:
+                print(f"   - {rel_path}")
+        if regenerate_llms_full(repo_root):
+            print("✅ Regenerated docs/llms-full.txt")
+        else:
+            print("❌ Failed to regenerate docs/llms-full.txt via .github/scripts/generate-llms-full.py", file=sys.stderr)
+            return 1
 
     return 0
 

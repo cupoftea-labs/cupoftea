@@ -6,7 +6,7 @@
 
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-parent</artifactId>
-    <version>0.39.0</version>
+    <version>0.39.1</version>
     <packaging>pom</packaging>
 
     <name>CupOfTea Parent</name>
@@ -63,7 +63,7 @@
         <maven.compiler.target>17</maven.compiler.target>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <project.build.outputTimestamp>2026-12-29T03:35:22Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-29T04:22:16Z</project.build.outputTimestamp>
 
         <cupoftea.version>${project.version}</cupoftea.version>
         <lombok.version>1.18.48</lombok.version>
