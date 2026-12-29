@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Hardened GitHub Releases in `.github/workflows/release.yml` for OpenSSF Scorecard `Signed-Releases` and GitHub Immutable Releases:
+  - Attached detached GPG signatures (`.jar.asc` from Maven GPG plugin and `.cdx.json.asc` for the aggregate CycloneDX SBOM) to every GitHub Release asset with fail-fast signature completeness verification.
+  - Updated release publishing logic to handle GitHub Immutable Releases safely (publishing drafts or skipping mutation on already-published immutable releases) and documented GPG + SLSA verification in `docs/community/releasing.md`.
 - Pinned documentation CI Python and Node.js dependencies by cryptographic hash to satisfy OpenSSF Scorecard `Pinned-Dependencies`:
   - Generated hash-pinned `.github/requirements/docs.txt` from `.github/requirements/docs.in` via `uv pip compile --generate-hashes --universal` and updated `.github/workflows/deploy-docs.yml` and `.github/workflows/docs-check.yml` to install with `pip install --require-hashes -r .github/requirements/docs.txt` (removing unpinned `pip install --upgrade pip`).
   - Added `.github/scripts/mermaid/package.json` and `package-lock.json` and updated `.github/workflows/docs-check.yml` to use `npm ci` instead of `npm install` for Mermaid diagram validation.
