@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Automated documentation version synchronization in `.github/scripts/prepare-release.py`: running `--apply` now updates CupOfTea version references across `README.md` and `docs/` (Maven XML, Gradle, JBang, `Maven Central vX.Y.Z` pill, latest release callouts, SLSA attestation examples, and `docs/llms.txt`, while preserving historical changelog entries) and regenerates `docs/llms-full.txt` via `.github/scripts/generate-llms-full.py` (can be bypassed with `--skip-docs`), covered by unit tests in `.github/scripts/test_prepare_release.py`.
+
 ## [0.39.0] - 2026-12-29
 
 ### Added
