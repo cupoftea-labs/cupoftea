@@ -97,17 +97,18 @@ CupOfTea uses **Aqua Security Trivy** (`aquasecurity/trivy-action`, SHA-pinned i
 - **Exact Maven resolution**: Scanning the Maven-resolved CycloneDX SBOM covers both direct and transitive dependencies (Jackson, Apache POI, Hadoop/Parquet, SnakeYAML, Jsoup, Apache Arrow, Netty, Guava, etc.) with exact `<dependencyManagement>` versions and exclusions, avoiding false positives from uninterpolated POM properties or fuzzy CPE matching.
 - **Zero external secrets**: Unlike OWASP `dependency-check-maven` (which requires an `NVD_API_KEY` secret to avoid severe NVD API rate limits and multi-minute feed downloads), Trivy pulls a pre-built vulnerability database aggregating NVD, GitHub Advisory Database (GHSA), and OSV in seconds.
 - **GitHub Security integration**: Results are uploaded in SARIF format (`category: trivy-sca-sbom`) via `github/codeql-action/upload-sarif` to the repository's **Security → Code scanning** tab on every push/PR targeting `develop` or `master`, on a weekly Monday schedule, and on manual `workflow_dispatch`.
+- **Transitive Dependabot visibility**: On pushes to `develop`/`master`, weekly schedules, and manual runs, a dedicated `dependency-submission` job runs `advanced-security/maven-dependency-submission-action` (`-pl !cupoftea-benchmark`) to submit the fully resolved Maven dependency tree to the GitHub Dependency Graph so Dependabot alerts cover transitive dependencies as well as direct POM declarations.
 
 ### Severity Threshold Policy
 
 The SCA workflow runs a two-pass policy on `target/bom.json`:
 
 1. **Full Visibility (SARIF Upload — Non-Blocking)**: Scans all severities (`UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL`), including vulnerabilities without an upstream fix (`ignore-unfixed: false`), and uploads `trivy-results.sarif` to GitHub Code Scanning so maintainers maintain full visibility across the entire dependency graph.
-2. **Actionable Gate (Table Output — Blocking)**: Fails CI (`exit-code: 1`) on any **`HIGH` or `CRITICAL`** vulnerability that has an **available upstream fix** (`ignore-unfixed: true`) and is not explicitly suppressed in `.trivyignore.yaml`.
+2. **Actionable Gate (Table Output — Blocking)**: Fails CI (`exit-code: 1`) on any **`MEDIUM`, `HIGH`, or `CRITICAL`** vulnerability that has an **available upstream fix** (`ignore-unfixed: true`) and is not explicitly suppressed in `.trivyignore.yaml`.
 
 ### False-Positive Suppression Process
 
-If Trivy reports a `HIGH` or `CRITICAL` CVE that is confirmed to be a false positive or strictly unreachable in CupOfTea (for example, a server-side daemon vulnerability in a transitive Hadoop module unused by local Parquet I/O):
+If Trivy reports a `MEDIUM`, `HIGH`, or `CRITICAL` CVE that is confirmed to be a false positive or strictly unreachable in CupOfTea (for example, a server-side daemon vulnerability in a transitive Hadoop module unused by local Parquet I/O):
 
 1. Open a pull request adding an entry to `.trivyignore.yaml` at the repository root.
 2. Every suppression entry **must** include:
@@ -120,5 +121,5 @@ If Trivy reports a `HIGH` or `CRITICAL` CVE that is confirmed to be a false posi
 
 ```bash
 mvn -B cyclonedx:makeAggregateBom --file pom.xml
-trivy sbom --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml target/bom.json
+trivy sbom --severity MEDIUM,HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml target/bom.json
 ```
