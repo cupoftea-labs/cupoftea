@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Registered CupOfTea on the OpenSSF Best Practices Badge program (Passing level, 100%, project `#19037`) and added the OpenSSF Best Practices badge to `README.md`.
 - Continuous JVM parser fuzzing with **ClusterFuzzLite** and **Jazzer** to satisfy OpenSSF Scorecard `Fuzzing`:
   - Added `.clusterfuzzlite/` (`project.yaml`, digest-pinned `Dockerfile` based on `gcr.io/oss-fuzz-base/base-builder-jvm`, `build.sh`, and standalone Jazzer targets for CSV, JSON, XML, and YAML parsers).
   - Added SHA-pinned `.github/workflows/cflite.yml` running `google/clusterfuzzlite/actions/build_fuzzers` and `run_fuzzers` on parser PRs (`code-change` mode) and weekly schedules (`batch` mode).
