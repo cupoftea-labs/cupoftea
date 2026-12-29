@@ -73,6 +73,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Reduced Maven Central release bundle file count from 510 to 268 files per release (fitting 3 monthly releases within the 1,000-file free-tier threshold):
+  - Configured `<checksums>required</checksums>` (MD5 + SHA1) on `central-publishing-maven-plugin` in the root `pom.xml`.
+  - Configured `<skipPublishing>true</skipPublishing>` on `central-publishing-maven-plugin` in `cupoftea-benchmark/pom.xml` so the internal JMH benchmark module is no longer published to Maven Central.
+  - Switched `cyclonedx-maven-plugin` `<outputFormat>` from `all` to `json` (`bom.json` / `-cyclonedx.json`) and updated `.github/workflows/release.yml` and [docs/community/releasing.md](docs/community/releasing.md) accordingly.
 - Overhauled the documentation Home page ([docs/index.md](docs/index.md)) with 30-second Maven/Gradle/JBang installation for `io.github.cupoftea-labs:cupoftea-all`, an idiomatic NA-safe `QuickExample` clarifying the `CupOfTea` DataFrame facade, and a reproducible JMH/1BRC comparative benchmark snapshot.
 - Synchronized documentation versions across [docs/getting-started/installation.md](docs/getting-started/installation.md), [docs/formats/](docs/formats/), [docs/community/versioning.md](docs/community/versioning.md), [docs/community/releasing.md](docs/community/releasing.md), [docs/community/changelog.md](docs/community/changelog.md), and [README.md](README.md) to `0.36.0`, and added benchmark date, tested JDK versions, and exact reproduction commands to [docs/community/benchmarks.md](docs/community/benchmarks.md).
 - Added [docs/formats/storage.md](docs/formats/storage.md) and the new Getting Started guides to `mkdocs.yml` navigation.

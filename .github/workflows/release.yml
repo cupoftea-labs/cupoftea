@@ -155,18 +155,11 @@ jobs:
             fi
           done
 
-          # Attach aggregate CycloneDX SBOMs (JSON + XML)
+          # Attach aggregate CycloneDX SBOM (JSON)
           if [ -f "target/bom.json" ]; then
             cp target/bom.json "release-assets/cupoftea-${VERSION}-sbom.cdx.json"
           else
             echo "::error::Expected aggregate CycloneDX SBOM target/bom.json not found."
-            exit 1
-          fi
-
-          if [ -f "target/bom.xml" ]; then
-            cp target/bom.xml "release-assets/cupoftea-${VERSION}-sbom.cdx.xml"
-          else
-            echo "::error::Expected aggregate CycloneDX SBOM target/bom.xml not found."
             exit 1
           fi
 
@@ -179,7 +172,6 @@ jobs:
           subject-path: |
             release-assets/*.jar
             release-assets/*.cdx.json
-            release-assets/*.cdx.xml
 
       - name: Create or Update Git Tag and GitHub Release
         if: steps.check_tag.outputs.exists == 'false'
