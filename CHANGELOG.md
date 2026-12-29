@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Continuous JVM parser fuzzing with **ClusterFuzzLite** and **Jazzer** to satisfy OpenSSF Scorecard `Fuzzing`:
+  - Added `.clusterfuzzlite/` (`project.yaml`, digest-pinned `Dockerfile` based on `gcr.io/oss-fuzz-base/base-builder-jvm`, `build.sh`, and standalone Jazzer targets for CSV, JSON, XML, and YAML parsers).
+  - Added SHA-pinned `.github/workflows/cflite.yml` running `google/clusterfuzzlite/actions/build_fuzzers` and `run_fuzzers` on parser PRs (`code-change` mode) and weekly schedules (`batch` mode).
+
 ### Removed
 
 - Removed `cupoftea-benchmark` module, `benchmarks/` directory (including `benchmarks/polars/requirements.txt`), `.github/workflows/benchmarks.yml`, `docs/community/benchmarks.md`, and competitor/JMH dependencies (`tech.tablesaw:tablesaw-core`, `org.openjdk.jmh`) from the public repository (migrated to a private benchmarking repository), eliminating third-party benchmark vulnerability alerts (`PYSEC-2024-161`, `PYSEC-2026-113`) and simplifying the Maven reactor and CI workflows.
