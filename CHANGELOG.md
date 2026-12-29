@@ -85,6 +85,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bumped `org.json:json` (`org.json.version`) from `20250107` to `20260719`.
 - Bumped Jackson (`jackson.version`) from `2.19.4` to `2.21.7`.
 
+### Removed
+
+- Removed automated GitHub Packages SNAPSHOT publishing (`.github/workflows/publish-snapshot.yml`), the root `<distributionManagement>` GitHub Packages block in `pom.xml`, the static `GitHub Packages | SNAPSHOT` badge in `README.md`, and GitHub Packages SNAPSHOT documentation in `docs/community/releasing.md` and `docs/community/versioning.md`, standardizing artifact distribution exclusively on Maven Central and GitHub Releases.
+
 ## [0.36.0] - 2026-12-03
 
 ### Added
