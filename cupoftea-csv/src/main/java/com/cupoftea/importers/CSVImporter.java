@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import com.cupoftea.CupOfTea;
 import com.cupoftea.csv.fast.FastCsvReader;
@@ -30,8 +29,6 @@ import com.opencsv.CSVReader;
 import com.opencsv.CSVReaderBuilder;
 
 public class CSVImporter implements ICSVImporter {
-
-    private static final Pattern DOUBLE_PATTERN = Pattern.compile("^[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?$");
 
     private final CupOfTea dataFrame;
     private CSVImporterConfiguration configuration;
@@ -354,7 +351,7 @@ public class CSVImporter implements ICSVImporter {
     }
 
     private static boolean isDouble(String value) {
-        if (!DOUBLE_PATTERN.matcher(value).matches()) {
+        if (!matchesDoubleSyntax(value)) {
             return false;
         }
         try {
@@ -363,6 +360,59 @@ public class CSVImporter implements ICSVImporter {
         } catch (NumberFormatException e) {
             return false;
         }
+    }
+
+    /**
+     * Linear-time, ReDoS-safe equivalent of {@code ^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$}.
+     */
+    static boolean matchesDoubleSyntax(String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        int len = value.length();
+        int i = 0;
+        char c = value.charAt(i);
+        if (c == '+' || c == '-') {
+            i++;
+            if (i == len) {
+                return false;
+            }
+        }
+        int intDigits = 0;
+        while (i < len && isAsciiDigit(value.charAt(i))) {
+            intDigits++;
+            i++;
+        }
+        int fracDigits = 0;
+        if (i < len && value.charAt(i) == '.') {
+            i++;
+            while (i < len && isAsciiDigit(value.charAt(i))) {
+                fracDigits++;
+                i++;
+            }
+        }
+        if (intDigits == 0 && fracDigits == 0) {
+            return false;
+        }
+        if (i < len && (value.charAt(i) == 'e' || value.charAt(i) == 'E')) {
+            i++;
+            if (i < len && (value.charAt(i) == '+' || value.charAt(i) == '-')) {
+                i++;
+            }
+            int expDigits = 0;
+            while (i < len && isAsciiDigit(value.charAt(i))) {
+                expDigits++;
+                i++;
+            }
+            if (expDigits == 0) {
+                return false;
+            }
+        }
+        return i == len;
+    }
+
+    private static boolean isAsciiDigit(char c) {
+        return c >= '0' && c <= '9';
     }
 
     private static boolean isLocalDate(String value) {

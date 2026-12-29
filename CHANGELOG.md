@@ -5,6 +5,100 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.38.14] - 2026-12-29
+
+### Added
+
+- Added `org.eclipse.jetty:*` and `org.eclipse.jetty.websocket:*` (`compile`/`runtime` scopes) to `maven-enforcer-plugin` `bannedDependencies` in root `pom.xml` to prevent future dependency updates from reintroducing EOL Jetty 9.4 into the published classpath.
+
+- Security policy and coordinated vulnerability disclosure process in [SECURITY.md](SECURITY.md), documenting supported `0.x` versions, GitHub Private Vulnerability Reporting as the primary reporting channel, 48h–72h acknowledgment and 90-day coordinated disclosure timelines, scope, and links to runtime security and release verification guides ([#348](https://github.com/cupoftea-labs/cupoftea/issues/348)).
+
+- Automated SCA vulnerability scanning with Trivy over the aggregate CycloneDX SBOM ([#350](https://github.com/cupoftea-labs/cupoftea/issues/350)):
+  - Added `.github/workflows/sca.yml` (SHA-pinned `aquasecurity/trivy-action` `v0.36.0`, `step-security/harden-runner`, and least-privilege `permissions:`) running on `push`, `pull_request` (`develop`/`master`), weekly `schedule`, and `workflow_dispatch`.
+  - Scans the Maven-resolved CycloneDX 1.6 SBOM (`target/bom.json`) across all production modules, uploads full-severity SARIF reports (`category: trivy-sca-sbom`) to GitHub Security via `github/codeql-action/upload-sarif`, and enforces a CI gate failing on `HIGH`/`CRITICAL` CVEs with available fixes (`ignore-unfixed: true`).
+  - Added `.trivyignore.yaml` suppression registry and documented scanner evaluation, severity threshold policy, and 90-day expiring false-positive suppression governance in [docs/core/security-and-jpms.md](docs/core/security-and-jpms.md).
+  - Remediated transitive HIGH/CRITICAL CVEs surfaced by Trivy by aligning `netty` (`4.1.142.Final`), `snappy-java` (`1.1.10.13`), `commons-beanutils` (`1.11.0`), `aircompressor` (`2.0.3`), `bcprov-jdk18on` (`1.87`), `zookeeper` (`3.8.8`), and `jetty` (`9.4.58.v20250814`) in root `<dependencyManagement>`.
+
+- Maven Reproducible Builds and `maven-enforcer-plugin` dependency governance ([#354](https://github.com/cupoftea-labs/cupoftea/issues/354)):
+  - Configured `<project.build.outputTimestamp>` and `maven-artifact-plugin` (`3.7.0`) in the root `pom.xml` to guarantee bit-for-bit reproducible JAR, sources, and Javadoc artifacts, updated `.github/scripts/prepare-release.py` to refresh `<project.build.outputTimestamp>` automatically on release, and added a dedicated `Reproducible Builds (Java 17)` job in `.github/workflows/maven.yaml` running both `artifact:check-buildplan` and two-build `artifact:compare -Dcompare.fail=true`.
+  - Configured `maven-enforcer-plugin` (`3.8.0`) during `validate` with `requireUpperBoundDeps` (catching transitive version conflicts/downgrades early) and `bannedDependencies` (`searchTransitive=true`) blocking `log4j:log4j`, vulnerable `log4j-core`/`log4j-api` (`< 2.17.1`), `snakeyaml < 2.0`, vulnerable `commons-collections:commons-collections < 3.2.2`, legacy `jackson-databind < 2.15.0`, and vulnerable `com.google.guava:guava < 32.0.0-jre` (CVE-2023-2976 / CVE-2020-8908).
+  - Excluded unused transitive `commons-collections:commons-collections` from `opencsv`, upgraded `commons-compress` to `1.28.0` and `guava` to `33.8.0-jre`, aligned `slf4j-api` and Hadoop's transitive `slf4j-reload4j` to `2.0.16`, and managed all transitive upper-bound pins via `*.version` properties in root `<properties>` / `<dependencyManagement>`.
+
+- Supply-chain hardening with CycloneDX SBOMs, SLSA build provenance, and SHA-pinned GitHub Actions ([#351](https://github.com/cupoftea-labs/cupoftea/issues/351)):
+  - Configured `cyclonedx-maven-plugin` (`2.9.3`, CycloneDX 1.6) in the root `pom.xml` (`makeAggregateBom`, skipped in `cupoftea-benchmark`) to generate `bom.json` and `bom.xml` during `package` and attach versioned `cupoftea-<version>-sbom.cdx.json` and `.cdx.xml` artifacts to GitHub Releases.
+  - Added `actions/attest-build-provenance` (`v4.2.2`, SHA-pinned) to `.github/workflows/release.yml` with job-scoped `id-token: write` and `attestations: write` permissions to generate SLSA build provenance attestations for all published `.jar` and CycloneDX SBOM artifacts.
+  - Pinned all remaining GitHub Actions references to full 40-character commit SHAs with explicit `persist-credentials: false` (where git push is not required) and verified least-privilege `permissions:` across all workflows in `.github/workflows/`.
+  - Documented SBOM/SLSA provenance verification (`gh attestation verify`) and recommended branch/tag protection rulesets in [docs/community/releasing.md](docs/community/releasing.md).
+
+- GEO / AI Search and developer-conversion documentation overhaul:
+  - Published `docs/llms.txt` and deterministically generated `docs/llms-full.txt` (via `.github/scripts/generate-llms-full.py`) at the root of the documentation site.
+  - Added explicit **Comparisons & Migration** guide ([docs/getting-started/comparisons.md](docs/getting-started/comparisons.md)) with honest trade-offs vs. Tablesaw, DFLib, DuckDB JDBC, Apache Arrow, and Apache Spark.
+  - Added **Atomic Cookbook (Copy-Paste Recipes)** ([docs/getting-started/cookbook.md](docs/getting-started/cookbook.md)) with complete explicit imports and return types for CSV→Parquet, parallel GroupBy, NA/`BigDecimal`, streaming JDBC→Parquet, Joins/Windows, `MutationMode`, Java Records, and zero-boxing `ColumnVector`.
+  - Added **AI & LLM Integration** guide ([docs/getting-started/ai-and-llms.md](docs/getting-started/ai-and-llms.md)) with `llms.txt` endpoints and ready-to-use agent rules.
+  - Added structured SEO metadata (JSON-LD `SoftwareSourceCode` via `docs/overrides/main.html`, automatic OpenGraph/Twitter Social Cards via MkDocs Material `social` plugin, and descriptive frontmatter titles/descriptions across core documentation pages).
+  - Added CupOfTea brand visual identity to the documentation site: custom SVG logos & favicon (`docs/assets/logo.svg`, `logo-white.svg`, `favicon.svg`), Matcha Forest / Sage Leaf / Warm Tea palette with Light/Dark/OS-auto mode (`docs/stylesheets/extra.css`), `Outfit`/`Inter` + `JetBrains Mono` typography, Hero section, theme-aware SVG architecture diagram & horizontal bar benchmark chart, Material `.grid.cards`, and a richer footer (`docs/overrides/partials/copyright.html`).
+  - Added `.github/workflows/docs-check.yml` and `.github/scripts/validate-mermaid.mjs` to validate all Mermaid diagrams with Mermaid v11, verify `llms-full.txt` freshness, and enforce `mkdocs build --strict` on PRs targeting `develop` and `master`.
+
+- Build-time security static analysis (SpotBugs `4.10.5.0` + FindSecBugs `1.14.0`) and continuous parser fuzzing (Jazzer `0.30.0` with JUnit 5) ([#353](https://github.com/cupoftea-labs/cupoftea/issues/353)):
+  - Integrated `spotbugs-maven-plugin` with `findsecbugs-plugin` into Maven `verify` (with security-focused include/exclude filters in `config/spotbugs/security-include.xml` and `config/spotbugs/security-exclude.xml`, skipped in `cupoftea-benchmark`).
+  - Added Jazzer JUnit 5 `@FuzzTest` harnesses and adversarial regression seeds targeting core format parsers (`CsvParserFuzzTest`, `JsonParserFuzzTest`, `XmlParserFuzzTest`, `YamlParserFuzzTest`, and zero-disk `ParquetParserFuzzTest`), running in fast regression mode during `mvn verify` and coverage-guided fuzzing mode when `JAZZER_FUZZ=1`.
+  - Added `.github/workflows/security-analysis.yml` with SHA-pinned actions, `step-security/harden-runner`, and least-privilege `permissions:` to run SpotBugs + FindSecBugs on pushes/PRs and scheduled/manual continuous Jazzer fuzzing on core parsers.
+- Automated static security analysis and supply-chain posture workflows ([#349](https://github.com/cupoftea-labs/cupoftea/issues/349)):
+  - Added `.github/workflows/codeql.yml` with SHA-pinned actions and `step-security/harden-runner` to run CodeQL SAST for `java-kotlin` (manual Maven build on JDK 17) and `actions` on `push`, `pull_request` (`develop`/`master`), weekly `schedule`, and `workflow_dispatch`.
+  - Added `.github/workflows/scorecard.yml` (OpenSSF Scorecard `v2.6.0` with SHA-pinned actions, `cache-mode: none`, and `step-security/harden-runner`) publishing results and uploading SARIF to GitHub Code Scanning, plus the OpenSSF Scorecard badge in `README.md`.
+  - Expanded `.github/dependabot.yml` with a weekly `github-actions` ecosystem targeting `develop` alongside `maven`.
+- CI network egress monitoring via SHA-pinned `step-security/harden-runner` (`v2.24.1`, `egress-policy: audit`) across all GitHub Actions workflows (`release.yml`, `maven.yaml`, `publish-snapshot.yml`, `dependabot-semver-bump.yml`, `deploy-docs.yml`, `benchmarks.yml`, `semver-check.yml`), along with least-privilege `permissions:` blocks, `env:` indirection for `workflow_dispatch` inputs, and same-repository fork protection on `dependabot-semver-bump.yml` ([#356](https://github.com/cupoftea-labs/cupoftea/issues/356)).
+- Runtime security utilities `ErrorSanitizer` (redacting JDBC/URI credentials, presigned/SAS query tokens, quoted/unquoted secret key-value pairs, `Bearer`/`Basic` tokens, and CR/LF log-injection control characters with bounded message length) and `SerializationSecurity` (strict Java 17 `ObjectInputFilter` allowlist and `ObjectInputStream` factory for CupOfTea value types) in `com.cupoftea.utils` ([#357](https://github.com/cupoftea-labs/cupoftea/issues/357)).
+- Stable `Automatic-Module-Name` manifest entries (`com.cupoftea.core`, `com.cupoftea.storage`) and a comprehensive JPMS encapsulation and runtime security evaluation guide in [docs/core/security-and-jpms.md](docs/core/security-and-jpms.md) ([#357](https://github.com/cupoftea-labs/cupoftea/issues/357)).
+- Opt-in spreadsheet formula injection (CWE-1236) mitigation (`setSanitizeFormulas(true)`) in `CSVExporterConfiguration` (prefixing formula-triggering headers/string cells with `'`) and `ExcelExporterConfiguration` (marking formula-triggering headers/string cells with Apache POI `quotePrefixed` styling without altering cell values), while leaving numeric columns untouched and defaulting to `false` for backward compatibility ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
+- Configurable Apache POI `ZipSecureFile` decompression bounds (`setMinInflateRatio`, `setMaxEntrySize`, defaulting to Apache POI's `0.01` and `~4 GiB` without mutating global JVM state unless explicitly overridden) in `ExcelImporterConfiguration` to defend against zip-bomb / resource-exhaustion attacks ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
+
+### Changed
+
+- Reduced Maven Central release bundle file count from 510 to 268 files per release (fitting 3 monthly releases within the 1,000-file free-tier threshold):
+  - Configured `<checksums>required</checksums>` (MD5 + SHA1) on `central-publishing-maven-plugin` in the root `pom.xml`.
+  - Configured `<skipPublishing>true</skipPublishing>` on `central-publishing-maven-plugin` in `cupoftea-benchmark/pom.xml` so the internal JMH benchmark module is no longer published to Maven Central.
+  - Switched `cyclonedx-maven-plugin` `<outputFormat>` from `all` to `json` (`bom.json` / `-cyclonedx.json`) and updated `.github/workflows/release.yml` and [docs/community/releasing.md](docs/community/releasing.md) accordingly.
+- Overhauled the documentation Home page ([docs/index.md](docs/index.md)) with 30-second Maven/Gradle/JBang installation for `io.github.cupoftea-labs:cupoftea-all`, an idiomatic NA-safe `QuickExample` clarifying the `CupOfTea` DataFrame facade, and a reproducible JMH/1BRC comparative benchmark snapshot.
+- Synchronized documentation versions across [docs/getting-started/installation.md](docs/getting-started/installation.md), [docs/formats/](docs/formats/), [docs/community/versioning.md](docs/community/versioning.md), [docs/community/releasing.md](docs/community/releasing.md), [docs/community/changelog.md](docs/community/changelog.md), and [README.md](README.md) to `0.36.0`, and added benchmark date, tested JDK versions, and exact reproduction commands to [docs/community/benchmarks.md](docs/community/benchmarks.md).
+- Added [docs/formats/storage.md](docs/formats/storage.md) and the new Getting Started guides to `mkdocs.yml` navigation.
+- Hardened SnakeYAML in `YamlImporter` (`cupoftea-yaml`) with explicit `SafeConstructor` and `LoaderOptions` (`allowDuplicateKeys = false`, `maxAliasesForCollections = 50`, `nestingDepthLimit = 50`), rejecting duplicate YAML keys and excessive alias expansion ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
+- Configured explicit Jackson `StreamReadConstraints` (`maxNestingDepth = 100` narrowed from Jackson's `1000` default, `maxStringLength = 20_000_000`, `maxNumberLength = 1_000`, `maxNameLength = 50_000`) with a shared `ObjectMapper` in `JsonFormatReader` and `JsonLazySource` (`cupoftea-json`) ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)).
+- Adopted `## [Unreleased]` changelog workflow for `develop` PRs, consolidating entries only during release preparation (`develop -> master`).
+- Added automated scripts for Maven SemVer bumps (`.github/scripts/bump-version.py`), release consolidation (`.github/scripts/prepare-release.py`), and dependency/action anti-downgrade verification (`.github/scripts/check-no-dependency-downgrade.py`).
+- Added `.github/workflows/dependabot-semver-bump.yml` (`/bump` command) and hardened `.github/workflows/release.yml` with idempotent release checks and orphan-tag cleanup.
+- Updated `.gitignore` to ignore the entire `/.idea/` directory.
+- Configured Dependabot Maven updates to target `develop` (`.github/dependabot.yml`) and made `.github/workflows/dependabot-semver-bump.yml` self-contained so it works even on older PR branches that do not contain `.github/scripts/bump-version.py`.
+- Bumped test dependency `com.h2database:h2` to `2.6.260` in `cupoftea-sql` (from `2.5.252`) and `cupoftea-all` (from `2.3.232`).
+- Bumped `org.json:json` (`org.json.version`) from `20250107` to `20260719`.
+- Bumped Jackson (`jackson.version`) from `2.19.4` to `2.21.7`.
+
+### Removed
+
+- Removed automated GitHub Packages SNAPSHOT publishing (`.github/workflows/publish-snapshot.yml`), the root `<distributionManagement>` GitHub Packages block in `pom.xml`, the static `GitHub Packages | SNAPSHOT` badge in `README.md`, and GitHub Packages SNAPSHOT documentation in `docs/community/releasing.md` and `docs/community/versioning.md`, standardizing artifact distribution exclusively on Maven Central and GitHub Releases.
+
+### Fixed
+
+- Fixed GitHub Release notes author attribution in `.github/scripts/generate-release-notes.py` and `.github/workflows/release.yml` so commit authors are resolved to verified GitHub usernames (`@login`) via the GitHub API or `@users.noreply.github.com` emails, and fall back to plain display names without `@` instead of generating unintended `@<FirstName>` mentions.
+- Remediated all remaining transitive CVEs in the production CycloneDX SBOM (bringing `cupoftea-all` to 0 known advisories across all severities) and hardened SCA monitoring:
+  - Aligned `log4j-api` (`2.26.1`, CVE-2026-49844), `kerby-asn1` (`2.1.2`, CVE-2026-57914), `commons-configuration2` (`2.15.1`, CVE-2026-45205), and `nimbus-jose-jwt` (`9.37.4`, CVE-2025-53864) in root `<dependencyManagement>`, along with required upper-bound transitive pins `commons-lang3` (`3.20.0`), `commons-text` (`1.15.0`), and `commons-logging` (`1.3.6`).
+  - Excluded unused EOL embedded Jetty 9.4 (`org.eclipse.jetty:*`, `org.eclipse.jetty.websocket:*`) from `hadoop-common` and `hadoop-mapreduce-client-core` in `cupoftea-parquet`, eliminating `CVE-2026-2332`, `CVE-2026-10050`, `CVE-2026-6790`, and `CVE-2024-6763` from the published runtime dependency graph and clearing the now-obsolete suppressions in `.trivyignore.yaml`.
+  - Tightened the blocking Trivy SCA gate in `.github/workflows/sca.yml` from `HIGH,CRITICAL` to `MEDIUM,HIGH,CRITICAL` and added a `dependency-submission` job (`advanced-security/maven-dependency-submission-action`, SHA-pinned, non-PR events, `-pl !cupoftea-benchmark`) to submit the resolved Maven dependency graph to GitHub Dependency Graph for transitive Dependabot visibility.
+  - Eliminated the CodeQL `actions/untrusted-checkout-toctou` and `actions/untrusted-checkout` alerts in `.github/workflows/dependabot-semver-bump.yml` by removing `actions/checkout` and `mvn` execution completely and performing atomic fast-forward POM patch bumps in memory via the GitHub Git Data API.
+- Hardened parser and HTML rendering paths uncovered by SpotBugs + FindSecBugs and fuzzing review ([#353](https://github.com/cupoftea-labs/cupoftea/issues/353)):
+  - Replaced the ReDoS-prone `DOUBLE_PATTERN` regex in `CSVImporter` (`cupoftea-csv`) with a linear-time, allocation-free `matchesDoubleSyntax` parser.
+  - Sanitized `TableHtmlConfiguration.getTableId()` in `TableHtmlRenderer` (`cupoftea-core`) to strict `[A-Za-z0-9_-]+` identifiers (falling back to a generated `cot-tbl-*` ID) to prevent HTML/CSS/JS injection.
+  - Guarded `ParquetImporter.importFromInputFile` (`cupoftea-parquet`) against negative or oversized footer `recordCount` pre-allocation DoS by rejecting negative counts and capping initial vector capacity at `1_000_000` (while still growing dynamically as rows are read).
+- Hardened Java serialization invariants and error/log hygiene across modules ([#357](https://github.com/cupoftea-labs/cupoftea/issues/357)):
+  - **Serialization Audit (`cupoftea-core`)**: Preserved `NA` singleton identity via `readResolve()`, materialized vector-backed `Row` values during `writeObject` with defensive unmodifiable `readObject`, added invariant validation in `Schema`, `Categorical`, and `ColumnVector`, and blocked serialization/deserialization on live DataFrame views and accessors (`ILoc`, `Loc`, `ColumnRef`, `StringAccessor`, `TemporalAccessor`).
+  - **Error & Log Hygiene (`cupoftea-sql`, `cupoftea-storage`, `cupoftea-csv`, `cupoftea-parquet`, `cupoftea-json`, `cupoftea-xml`, `cupoftea-excel`, `cupoftea-core`)**: Delegated `SqlTypeMapping.sanitizeSqlErrorMessage` to `ErrorSanitizer.sanitizeMessage`, sanitized zero-date JDBC exceptions, redacted URI userinfo and presigned/SAS query secrets in storage and CSV/Parquet readers/writers, and bounded/sanitized propagated parser error messages.
+- Quoted Mermaid flowchart node labels containing brackets (`[]`) and parentheses (`()`) in [docs/index.md](docs/index.md) and [docs/formats/overview.md](docs/formats/overview.md) to fix Mermaid 11 syntax errors on the documentation site.
+- Hardened format parsers and SQL/JSON/Excel I/O against untrusted-input vulnerabilities ([#352](https://github.com/cupoftea-labs/cupoftea/issues/352)):
+  - **XXE Prevention (`cupoftea-excel`, `cupoftea-xml`)**: Added internal `ExcelImporter.createSecureSaxParserFactory()` disabling DTDs, external entities, and XInclude in both `ExcelImporter` and `ExcelLazySource`; explicitly disabled `ACCESS_EXTERNAL_DTD` and `ACCESS_EXTERNAL_SCHEMA` in `XmlFormatReader` and `XmlLazySource`.
+  - **SQL Injection & Error Hygiene (`cupoftea-sql`)**: Added `SqlTypeMapping.validateTableIdentifier(String)` (supporting Unicode, `#temp`, `"..."`, `` `...` ``, and `[...]` while rejecting injection delimiters/comments), `SqlTypeMapping.formatColumnIdentifier(String)` (safely quoting reserved keywords, whitespace, and non-simple column identifiers in `CREATE TABLE` / `INSERT INTO`), proper unquoting in `SqlExporter.checkTableExists`, and `SqlTypeMapping.sanitizeSqlErrorMessage(String)` to redact embedded credentials from JDBC exception messages.
+
 ## [0.36.0] - 2026-12-03
 
 ### Added

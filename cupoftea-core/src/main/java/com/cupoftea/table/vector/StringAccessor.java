@@ -1,5 +1,10 @@
 package com.cupoftea.table.vector;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.NotSerializableException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -571,5 +576,13 @@ public class StringAccessor implements Serializable {
             sb.append(pad);
         }
         return sb.toString();
+    }
+
+    private void writeObject(ObjectOutputStream out) throws IOException {
+        throw new NotSerializableException("StringAccessor is a live accessor handle and cannot be serialized");
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException {
+        throw new InvalidObjectException("StringAccessor is a live accessor handle and cannot be deserialized");
     }
 }

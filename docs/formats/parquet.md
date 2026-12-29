@@ -1,22 +1,27 @@
+---
+title: Parquet Module (cupoftea-parquet) — CupOfTea Java DataFrame
+description: Read and write Apache Parquet files in Java 17+ without Spark, with ZSTD compression, PARQUET_2_0, ARROW:schema footer metadata, and streaming columnar sinks.
+---
+
 # Parquet Module (`cupoftea-parquet`)
 
 The `cupoftea-parquet` module integrates [Apache Parquet](https://parquet.apache.org/) columnar storage. This is ideal for large analytical datasets, data lake pipelines, and interoperability with tools like Apache Spark, DuckDB, PyArrow, Arrow2, or AWS Athena.
 
 ---
 
-## 📦 Dependency
+## Dependency
 
 ```xml
 <dependency>
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-parquet</artifactId>
-    <version>0.32.0</version>
+    <version>0.36.0</version>
 </dependency>
 ```
 
 ---
 
-## 📖 Reading Parquet Files
+## Reading Parquet Files
 
 ```java
 CupOfTea df = CupOfTea.read().parquet("lake/events.parquet");
@@ -31,7 +36,7 @@ df.head(10).print();
 
 ---
 
-## ✍️ Writing Parquet Files
+## Writing Parquet Files
 
 ### Default Write (Backward-Compatible)
 
@@ -119,7 +124,7 @@ CupOfTea.scan()
 
 ---
 
-## 🗺️ Type Mapping & Arrow Metadata
+## Type Mapping & Arrow Metadata
 
 | CupOfTea `DataType` | Java Class | Parquet Physical & Logical Type | Arrow Type (when `emitArrowSchema(true)`) |
 |---|---|---|---|
@@ -138,7 +143,7 @@ CupOfTea.scan()
 
 ---
 
-## 🗄️ JDBC → Typed Parquet Notes
+## JDBC → Typed Parquet Notes
 
 When extracting from JDBC with `cupoftea-sql`:
 
@@ -155,7 +160,7 @@ df.write().parquet("claims.parquet", conf);
 
 ---
 
-## 🧩 Columnar Export Hooks (`ColumnarBatchConsumer`)
+## Columnar Export Hooks (`ColumnarBatchConsumer`)
 
 > **Prefer columnar sink; row `getRow` is for random access / small data.**
 

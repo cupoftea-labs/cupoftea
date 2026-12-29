@@ -1,5 +1,10 @@
 package com.cupoftea.table.vector;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.NotSerializableException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -894,5 +899,13 @@ public class TemporalAccessor implements Serializable {
         Instant i1 = toInstant(v1, zone);
         Instant i2 = toInstant(v2, zone);
         return ChronoUnit.HOURS.between(i1, i2);
+    }
+
+    private void writeObject(ObjectOutputStream out) throws IOException {
+        throw new NotSerializableException("TemporalAccessor is a live accessor handle and cannot be serialized");
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException {
+        throw new InvalidObjectException("TemporalAccessor is a live accessor handle and cannot be deserialized");
     }
 }

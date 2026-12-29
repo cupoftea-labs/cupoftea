@@ -1,3 +1,8 @@
+---
+title: SQL & JDBC Integration (cupoftea-sql) — CupOfTea Java DataFrame
+description: Eager and lazy streaming JDBC ResultSet ingestion and export with dialect-aware ResultSetMetaData to Schema mapping for MySQL, PostgreSQL, and H2.
+---
+
 # SQL / JDBC (`cupoftea-sql`)
 
 `cupoftea-sql` provides eager (`CupOfTea.read().sql(...)`) and lazy streaming (`CupOfTea.scan().resultSet(rs)`) ingestion from JDBC `ResultSet`s, `Connection`s, and `DataSource`s with a documented, dialect-aware `ResultSetMetaData -> Schema` contract.

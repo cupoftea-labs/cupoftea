@@ -10,7 +10,7 @@ The `cupoftea-json` module provides high-performance zero-DOM streaming ingestio
 <dependency>
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-json</artifactId>
-    <version>0.25.0</version>
+    <version>0.36.0</version>
 </dependency>
 ```
 

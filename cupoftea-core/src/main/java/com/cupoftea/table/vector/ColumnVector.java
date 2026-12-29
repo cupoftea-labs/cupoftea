@@ -1,5 +1,8 @@
 package com.cupoftea.table.vector;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -1311,5 +1314,18 @@ public abstract class ColumnVector implements Serializable {
      */
     public double kurt() {
         return kurtosis(true);
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        if (this.name == null) {
+            throw new InvalidObjectException("ColumnVector name cannot be null");
+        }
+        if (this.nulls == null) {
+            throw new InvalidObjectException("ColumnVector nulls bitmap cannot be null");
+        }
+        if (this.size < 0) {
+            throw new InvalidObjectException("ColumnVector size cannot be negative: " + this.size);
+        }
     }
 }

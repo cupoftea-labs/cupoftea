@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.github.cupoftea-labs</groupId>
         <artifactId>cupoftea-parent</artifactId>
-    <version>0.36.0</version>
+    <version>0.38.14</version>
     </parent>
 
     <artifactId>cupoftea-parquet</artifactId>
@@ -15,6 +15,10 @@
 
     <name>CupOfTea Parquet</name>
     <description>Parquet import/export module isolated from core dependencies.</description>
+
+    <properties>
+        <surefire.jazzer.argLine>-XX:+IgnoreUnrecognizedVMOptions -XX:+EnableDynamicAgentLoading -Djdk.attach.allowAttachSelf=true -Djazzer.instrument=com.cupoftea.**</surefire.jazzer.argLine>
+    </properties>
 
     <dependencies>
         <dependency>
@@ -40,10 +44,32 @@
         <dependency>
             <groupId>org.apache.hadoop</groupId>
             <artifactId>hadoop-common</artifactId>
+            <!-- Exclude embedded Jetty 9.4 (EOL) used only by Hadoop's HttpServer2 web UI daemon, which CupOfTea never starts. -->
+            <exclusions>
+                <exclusion>
+                    <groupId>org.eclipse.jetty</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.eclipse.jetty.websocket</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.apache.hadoop</groupId>
             <artifactId>hadoop-mapreduce-client-core</artifactId>
+            <!-- Exclude embedded Jetty 9.4 WebSocket/HTTP client pulled by hadoop-yarn-client, unused by Parquet I/O. -->
+            <exclusions>
+                <exclusion>
+                    <groupId>org.eclipse.jetty</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.eclipse.jetty.websocket</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.apache.hadoop</groupId>
@@ -59,6 +85,11 @@
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.code-intelligence</groupId>
+            <artifactId>jazzer-junit</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

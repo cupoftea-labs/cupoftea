@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.cupoftea.storage.StorageFileSystem;
+import com.cupoftea.utils.ErrorSanitizer;
 import com.cupoftea.storage.http.HttpRangeSeekableByteChannel;
 
 /**
@@ -76,7 +77,7 @@ public class CloudStorageFileSystem implements StorageFileSystem {
             return new HttpRangeSeekableByteChannel(resolvedHttpUri, len);
         }
 
-        throw new IOException("Cannot open seekable channel for remote cloud URI '" + uri +
+        throw new IOException("Cannot open seekable channel for remote cloud URI '" + ErrorSanitizer.sanitizeUri(uri) +
                 "'. Configure mock storage, endpoint override, or cloud credentials provider.");
     }
 
@@ -96,12 +97,12 @@ public class CloudStorageFileSystem implements StorageFileSystem {
             conn.setReadTimeout(30_000);
             int code = conn.getResponseCode();
             if (code >= 400) {
-                throw new IOException("Cloud storage GET failed: " + code + " " + conn.getResponseMessage() + " for " + uri);
+                throw new IOException("Cloud storage GET failed: " + code + " " + ErrorSanitizer.sanitizeMessage(conn.getResponseMessage()) + " for " + ErrorSanitizer.sanitizeUri(uri));
             }
             return conn.getInputStream();
         }
 
-        throw new IOException("Cannot open input stream for remote cloud URI '" + uri +
+        throw new IOException("Cannot open input stream for remote cloud URI '" + ErrorSanitizer.sanitizeUri(uri) +
                 "'. Configure mock storage, endpoint override, or cloud credentials provider.");
     }
 
@@ -130,7 +131,7 @@ public class CloudStorageFileSystem implements StorageFileSystem {
                         }
                         int code = conn.getResponseCode();
                         if (code >= 400) {
-                            throw new IOException("Cloud storage PUT failed: " + code + " " + conn.getResponseMessage() + " for " + uri);
+                            throw new IOException("Cloud storage PUT failed: " + code + " " + ErrorSanitizer.sanitizeMessage(conn.getResponseMessage()) + " for " + ErrorSanitizer.sanitizeUri(uri));
                         }
                         conn.disconnect();
                     } catch (IOException e) {

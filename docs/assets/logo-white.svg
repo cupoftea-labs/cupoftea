@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="CupOfTea Logo">
+  <!-- Steam wisps -->
+  <path d="M44 36 C41 29, 47 23, 44 16" stroke="#F9F7F1" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M58 33 C55 25, 61 19, 58 12" stroke="#F9F7F1" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M72 36 C69 29, 75 23, 72 16" stroke="#F9F7F1" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Cup handle -->
+  <path d="M96 58 C113 58, 114 82, 95 88" stroke="#F9F7F1" stroke-width="5.2" stroke-linecap="round" fill="none"/>
+
+  <!-- Cup body -->
+  <path d="M22 52 C22 86, 36 106, 60 106 C84 106, 98 86, 98 52" stroke="#F9F7F1" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Rim -->
+  <ellipse cx="60" cy="52" rx="38" ry="10.5" stroke="#F9F7F1" stroke-width="4.8"/>
+
+  <!-- Sage leaf outline -->
+  <path d="M64 103 C67 80, 86 68, 102 68 C100 88, 86 104, 64 103 Z" fill="#4E5F46" stroke="#F9F7F1" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M67 101 C76 90, 86 80, 96 73" stroke="#F9F7F1" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

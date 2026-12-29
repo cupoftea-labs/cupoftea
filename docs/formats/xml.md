@@ -10,7 +10,7 @@ The `cupoftea-xml` module reads and writes hierarchical XML as flat DataFrames u
 <dependency>
     <groupId>io.github.cupoftea-labs</groupId>
     <artifactId>cupoftea-xml</artifactId>
-    <version>0.27.0</version>
+    <version>0.36.0</version>
 </dependency>
 ```
 

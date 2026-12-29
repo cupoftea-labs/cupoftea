@@ -1,5 +1,9 @@
 package com.cupoftea.table;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -754,5 +758,20 @@ public class Row implements Map<String, Object>, Serializable {
     @Override
     public String toString() {
         return materializeValues().toString();
+    }
+
+    private void writeObject(ObjectOutputStream out) throws IOException {
+        materializeValues();
+        out.defaultWriteObject();
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        if (this.columnOrder == null) {
+            throw new InvalidObjectException("Row columnOrder cannot be null");
+        }
+        if (this.values != null) {
+            this.values = Collections.unmodifiableMap(new LinkedHashMap<>(this.values));
+        }
     }
 }

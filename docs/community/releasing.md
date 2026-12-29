@@ -1,3 +1,8 @@
+---
+title: Release Guide & Procedures — CupOfTea Java DataFrame
+description: Maintainer guide for CupOfTea Maven Central releases, GPG signing, SBOM/SLSA verification, and consuming artifacts.
+---
+
 # Release & Publishing Guide
 
 This document outlines the release process and publication workflow for **CupOfTea**.
@@ -6,23 +11,16 @@ This document outlines the release process and publication workflow for **CupOfT
 
 ## Architecture Overview
 
-CupOfTea uses GitHub Actions to automate artifact compilation, signing, release note extraction, and multi-registry publication:
+CupOfTea uses GitHub Actions to automate artifact compilation, signing, release note extraction, and publication:
 
-1. **GitHub Packages (SNAPSHOT releases)**: Automatically deployed on every push to `develop` or `master` via `.github/workflows/publish-snapshot.yml`.
-2. **Maven Central Portal (Stable releases)**: Triggered automatically upon pushing tags matching `v*.*.*` or pushing a release commit to `master`/`main` via `.github/workflows/release.yml`.
-3. **GitHub Releases**: Bundles shaded and individual module JARs, Source JARs, Javadoc JARs, and auto-generated release notes comparing current and previous Git tags.
+1. **Maven Central Portal (Stable releases)**: Triggered automatically upon pushing tags matching `v*.*.*` or pushing a release commit to `master`/`main` via `.github/workflows/release.yml`.
+2. **GitHub Releases**: Bundles individual module JARs, Source JARs, Javadoc JARs, aggregate CycloneDX SBOM (`.cdx.json`), SLSA build provenance attestations (`actions/attest-build-provenance`), and auto-generated release notes comparing current and previous Git tags.
 
 ---
 
-## Automated Release Pipelines
+## Automated Release Pipeline
 
-### 1. SNAPSHOT Publishing (GitHub Packages)
-- **Workflow**: `.github/workflows/publish-snapshot.yml`
-- **Triggers**: Push to `develop` or `master`.
-- **Target**: `https://maven.pkg.github.com/cupoftea-labs/cupoftea`
-- **Authentication**: GitHub Actions internal `GITHUB_TOKEN` with `packages: write` permissions.
-
-### 2. Maven Central Release
+### Maven Central Release
 - **Workflow**: `.github/workflows/release.yml`
 - **Triggers**:
   - Push of tag `vX.Y.Z` (e.g., `git push origin v0.12.0`).
@@ -31,6 +29,8 @@ CupOfTea uses GitHub Actions to automate artifact compilation, signing, release 
 - **Requirements**:
   - Artifacts signed via GPG (`maven-gpg-plugin`).
   - Source and Javadoc JARs generated and attached.
+  - CycloneDX 1.6 SBOM (`bom.json`) generated via `cyclonedx-maven-plugin` and attached to the GitHub Release as `cupoftea-<version>-sbom.cdx.json`.
+  - SLSA build provenance attestations generated via `actions/attest-build-provenance` for all published `.jar` and CycloneDX SBOM artifacts.
   - Published to Maven Central Portal using `central-publishing-maven-plugin`.
 
 ---
@@ -61,6 +61,26 @@ CupOfTea uses GitHub Actions to automate artifact compilation, signing, release 
 
 ---
 
+### Verifying Release Integrity (SBOM & SLSA Provenance)
+
+Every CupOfTea release publishes a CycloneDX 1.6 SBOM (`cupoftea-<version>-sbom.cdx.json`) alongside SLSA build provenance attestations signed via GitHub OIDC. Consumers can verify any downloaded JAR or SBOM with the GitHub CLI:
+
+```bash
+gh attestation verify cupoftea-core-0.36.0.jar --repo cupoftea-labs/cupoftea
+gh attestation verify cupoftea-0.36.0-sbom.cdx.json --repo cupoftea-labs/cupoftea
+```
+
+---
+
+### Recommended Branch & Tag Protection Rulesets
+
+To protect release integrity end-to-end, configure GitHub Repository Rulesets for:
+
+- **`master` (release branch)**: Require pull requests before merging, require passing status checks (`Build & Test`, `Enforce Semantic Versioning`, `SpotBugs + FindSecBugs`, `CodeQL`), block force pushes and branch deletion, and require signed commits.
+- **`v*.*.*` tags**: Restrict creation/deletion to the release workflow / repository administrators and block force-updates to published tags.
+
+---
+
 ## Consuming Artifacts
 
 ### From Maven Central (Stable)
@@ -68,35 +88,7 @@ CupOfTea uses GitHub Actions to automate artifact compilation, signing, release 
 ```xml
 <dependency>
     <groupId>io.github.cupoftea-labs</groupId>
-    <artifactId>cupoftea-core</artifactId>
-    <version>0.12.0</version>
+    <artifactId>cupoftea-all</artifactId>
+    <version>0.36.0</version>
 </dependency>
-```
-
-### From GitHub Packages (Snapshot / Pre-release)
-
-In your `~/.m2/settings.xml`:
-
-```xml
-<settings>
-  <servers>
-    <server>
-      <id>github</id>
-      <username>YOUR_GITHUB_USERNAME</username>
-      <password>YOUR_GITHUB_TOKEN</password>
-    </server>
-  </servers>
-</settings>
-```
-
-In your project `pom.xml`:
-
-```xml
-<repositories>
-  <repository>
-    <id>github</id>
-    <url>https://maven.pkg.github.com/cupoftea-labs/cupoftea</url>
-    <snapshots><enabled>true</enabled></snapshots>
-  </repository>
-</repositories>
 ```
