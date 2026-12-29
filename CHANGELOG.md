@@ -53,6 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Remediated all remaining transitive CVEs in the production CycloneDX SBOM (bringing `cupoftea-all` to 0 known advisories across all severities) and hardened SCA monitoring:
+  - Aligned `log4j-api` (`2.26.1`, CVE-2026-49844), `kerby-asn1` (`2.1.2`, CVE-2026-57914), `commons-configuration2` (`2.15.1`, CVE-2026-45205), and `nimbus-jose-jwt` (`9.37.4`, CVE-2025-53864) in root `<dependencyManagement>`, along with required upper-bound transitive pins `commons-lang3` (`3.20.0`), `commons-text` (`1.15.0`), and `commons-logging` (`1.3.6`).
+  - Excluded unused EOL embedded Jetty 9.4 (`org.eclipse.jetty:*`, `org.eclipse.jetty.websocket:*`) from `hadoop-common` and `hadoop-mapreduce-client-core` in `cupoftea-parquet`, eliminating `CVE-2026-2332`, `CVE-2026-10050`, `CVE-2026-6790`, and `CVE-2024-6763` from the published runtime dependency graph and clearing the now-obsolete suppressions in `.trivyignore.yaml`.
+  - Tightened the blocking Trivy SCA gate in `.github/workflows/sca.yml` from `HIGH,CRITICAL` to `MEDIUM,HIGH,CRITICAL` and added a `dependency-submission` job (`advanced-security/maven-dependency-submission-action`, SHA-pinned, non-PR events, `-pl !cupoftea-benchmark`) to submit the resolved Maven dependency graph to GitHub Dependency Graph for transitive Dependabot visibility.
 - Hardened parser and HTML rendering paths uncovered by SpotBugs + FindSecBugs and fuzzing review ([#353](https://github.com/cupoftea-labs/cupoftea/issues/353)):
   - Replaced the ReDoS-prone `DOUBLE_PATTERN` regex in `CSVImporter` (`cupoftea-csv`) with a linear-time, allocation-free `matchesDoubleSyntax` parser.
   - Sanitized `TableHtmlConfiguration.getTableId()` in `TableHtmlRenderer` (`cupoftea-core`) to strict `[A-Za-z0-9_-]+` identifiers (falling back to a generated `cot-tbl-*` ID) to prevent HTML/CSS/JS injection.

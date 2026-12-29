@@ -8,10 +8,4 @@
 #   - expired_at: ISO-8601 date (maximum 90 days) to force periodic re-evaluation
 #   - statement: concise technical justification (e.g. false positive, unreachable
 #                code path in CupOfTea, or pending upstream release) with issue link
-vulnerabilities:
-  - id: CVE-2026-2332
-    expired_at: 2027-03-27
-    statement: "Unreachable: transitive org.eclipse.jetty:jetty-http 9.4.58.v20250814 (latest 9.4.x on Maven Central) is pulled only by hadoop-common's embedded HttpServer2 daemon, which CupOfTea never starts (#350)."
-  - id: CVE-2026-10050
-    expired_at: 2027-03-27
-    statement: "Unreachable: transitive org.eclipse.jetty:jetty-security 9.4.58.v20250814 (latest 9.4.x on Maven Central) is pulled only by hadoop-common's embedded HttpServer2 daemon, which CupOfTea never starts (#350)."
+vulnerabilities: []
