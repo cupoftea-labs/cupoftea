@@ -33,7 +33,6 @@
 - `cupoftea-xml`: JDK StAX XML reader/writer
 - `cupoftea-html`: Jsoup HTML table reader
 - `cupoftea-plot`: Declarative Vega-Lite v5 HTML plotting
-- `cupoftea-benchmark`: Isolated OpenJDK JMH benchmarking suite (not for production dependencies)
 
 ## Core Types & Packages
 
@@ -82,6 +81,5 @@
 
 ## Optional
 
-- [Performance & Benchmarks](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/community/benchmarks.md): Reproducible JMH & 1BRC results.
 - [Versioning & Releases](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/docs/community/versioning.md): SemVer 2.0.0 and release policy.
 - [Changelog](https://raw.githubusercontent.com/cupoftea-labs/cupoftea/master/CHANGELOG.md): Full version history.

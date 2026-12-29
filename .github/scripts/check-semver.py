@@ -25,7 +25,6 @@ SUBMODULES = [
     "cupoftea-arrow",
     "cupoftea-plot",
     "cupoftea-sql",
-    "cupoftea-benchmark",
     "cupoftea-html",
     "cupoftea-yaml",
     "cupoftea-xml",

@@ -1,6 +1,5 @@
 target/
 dependency-reduced-pom.xml
-jmh-result*.json
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
@@ -48,9 +47,6 @@ node_modules/
 # MkDocs build & plugin cache
 site/
 .cache/
-
-### Benchmark Generated Outputs ###
-benchmarks/results/
 
 ### Jazzer Fuzzing Artifacts ###
 .cifuzz-corpus/
