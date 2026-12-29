@@ -45,10 +45,11 @@ jobs:
           PR_NUMBER: ${{ github.event_name == 'issue_comment' && github.event.issue.number || inputs.pr_number }}
           TARGET_REPO: ${{ github.repository }}
         run: |
-          PR_JSON=$(gh pr view "$PR_NUMBER" --repo "$TARGET_REPO" --json headRefName,headRepository,headRepositoryOwner,baseRefName,author,state)
+          PR_JSON=$(gh pr view "$PR_NUMBER" --repo "$TARGET_REPO" --json headRefName,headRefOid,headRepository,headRepositoryOwner,baseRefName,author,state)
           STATE=$(echo "$PR_JSON" | jq -r '.state')
           AUTHOR=$(echo "$PR_JSON" | jq -r '.author.login')
           HEAD_REF=$(echo "$PR_JSON" | jq -r '.headRefName')
+          HEAD_SHA=$(echo "$PR_JSON" | jq -r '.headRefOid')
           HEAD_REPO_OWNER=$(echo "$PR_JSON" | jq -r '.headRepositoryOwner.login')
           HEAD_REPO_NAME=$(echo "$PR_JSON" | jq -r '.headRepository.name')
           BASE_REF=$(echo "$PR_JSON" | jq -r '.baseRefName')
@@ -69,15 +70,20 @@ jobs:
             exit 1
           fi
 
+          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::PR #$PR_NUMBER head commit SHA '$HEAD_SHA' is invalid."
+            exit 1
+          fi
+
           echo "head_ref=$HEAD_REF" >> "$GITHUB_OUTPUT"
-          echo "head_repo=$HEAD_REPO" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
           echo "base_ref=$BASE_REF" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout PR branch
+      - name: Checkout PR commit (immutable SHA)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.pr.outputs.head_ref }}
-          repository: ${{ steps.pr.outputs.head_repo }}
+          ref: ${{ steps.pr.outputs.head_sha }}
+          repository: ${{ github.repository }}
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
 
@@ -96,6 +102,7 @@ jobs:
       - name: Bump PATCH version if needed
         env:
           BASE_REF: ${{ steps.pr.outputs.base_ref }}
+          HEAD_REF: ${{ steps.pr.outputs.head_ref }}
         run: |
           git fetch origin "$BASE_REF"
           VER_OUTPUT=$(python3 - <<'PY'
@@ -141,7 +148,7 @@ jobs:
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add pom.xml '*/pom.xml'
             git commit -m "chore(version): bump patch to $NEXT_VER for dependabot PR"
-            git push
+            git push origin "HEAD:refs/heads/$HEAD_REF"
             echo "::notice::Pushed version bump with GITHUB_TOKEN; GitHub Actions will not auto-trigger pull_request checks on this push. Re-run checks or close/reopen the PR if needed."
           else
             echo "Version already incremented ($CURR_VER > $BASE_VER)."
