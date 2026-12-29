@@ -61,13 +61,18 @@ CupOfTea uses GitHub Actions to automate artifact compilation, signing, release 
 
 ---
 
-### Verifying Release Integrity (SBOM & SLSA Provenance)
+### Verifying Release Integrity (GPG Signatures, SBOM & SLSA Provenance)
 
-Every CupOfTea release publishes a CycloneDX 1.6 SBOM (`cupoftea-<version>-sbom.cdx.json`) alongside SLSA build provenance attestations signed via GitHub OIDC. Consumers can verify any downloaded JAR or SBOM with the GitHub CLI:
+Every CupOfTea release is published as a **GitHub Immutable Release** with detached GPG signatures (`.asc`) for every JAR and CycloneDX 1.6 SBOM (`cupoftea-<version>-sbom.cdx.json`), alongside SLSA build provenance attestations signed via GitHub OIDC. Consumers can verify any downloaded JAR or SBOM with both GPG and the GitHub CLI:
 
 ```bash
-gh attestation verify cupoftea-core-0.36.0.jar --repo cupoftea-labs/cupoftea
-gh attestation verify cupoftea-0.36.0-sbom.cdx.json --repo cupoftea-labs/cupoftea
+# Verify detached GPG signature (.asc)
+gpg --verify cupoftea-core-0.39.0.jar.asc cupoftea-core-0.39.0.jar
+gpg --verify cupoftea-0.39.0-sbom.cdx.json.asc cupoftea-0.39.0-sbom.cdx.json
+
+# Verify SLSA build provenance attestation
+gh attestation verify cupoftea-core-0.39.0.jar --repo cupoftea-labs/cupoftea
+gh attestation verify cupoftea-0.39.0-sbom.cdx.json --repo cupoftea-labs/cupoftea
 ```
 
 ---

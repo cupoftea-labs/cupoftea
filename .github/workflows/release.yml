@@ -140,28 +140,49 @@ jobs:
           mvn -B clean deploy -P release -DskipTests \
             -Dgpg.passphrase="${GPG_PASSPHRASE}"
 
-      - name: Stage Release Artifacts & CycloneDX SBOMs
+      - name: Stage Release Artifacts, GPG Signatures & CycloneDX SBOMs
         if: steps.check_tag.outputs.exists == 'false'
         env:
           VERSION: ${{ steps.get_version.outputs.VERSION }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           rm -rf release-assets
           mkdir -p release-assets
 
-          # Gather release JARs from target directories
+          sign_file() {
+            local target="$1"
+            printf '%s' "${GPG_PASSPHRASE}" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign "$target"
+          }
+
+          # Gather release JARs and their GPG signatures (.jar.asc) from target directories
           for jar in cupoftea-*/target/*.jar target/*.jar; do
             if [ -f "$jar" ] && [[ ! "$jar" == *"original-"* ]]; then
               cp "$jar" release-assets/
+              if [ -f "${jar}.asc" ]; then
+                cp "${jar}.asc" release-assets/
+              else
+                sign_file "release-assets/$(basename "$jar")"
+              fi
             fi
           done
 
-          # Attach aggregate CycloneDX SBOM (JSON)
+          # Attach and GPG-sign aggregate CycloneDX SBOM (JSON)
           if [ -f "target/bom.json" ]; then
-            cp target/bom.json "release-assets/cupoftea-${VERSION}-sbom.cdx.json"
+            SBOM_ASSET="release-assets/cupoftea-${VERSION}-sbom.cdx.json"
+            cp target/bom.json "$SBOM_ASSET"
+            sign_file "$SBOM_ASSET"
           else
             echo "::error::Expected aggregate CycloneDX SBOM target/bom.json not found."
             exit 1
           fi
+
+          # Verify every release artifact has a matching detached GPG signature (.asc)
+          for asset in release-assets/*; do
+            if [[ "$asset" != *.asc ]] && [ ! -f "${asset}.asc" ]; then
+              echo "::error::Missing GPG signature for release asset: $asset"
+              exit 1
+            fi
+          done
 
           ls -lh release-assets/
 
@@ -197,11 +218,16 @@ jobs:
           ASSETS=(release-assets/*)
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists, updating notes and assets..."
-            gh release edit "$TAG" --title "Release $TAG" --notes-file RELEASE_NOTES.md
-            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            IS_DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+            if [ "$IS_DRAFT" = "true" ]; then
+              echo "Draft release $TAG exists, uploading signed assets and publishing..."
+              gh release upload "$TAG" "${ASSETS[@]}" --clobber
+              gh release edit "$TAG" --draft=false --title "Release $TAG" --notes-file RELEASE_NOTES.md
+            else
+              echo "Release $TAG is already published (immutable). Skipping release mutation."
+            fi
           else
-            echo "Creating new GitHub release for $TAG..."
+            echo "Creating new immutable GitHub release for $TAG with signed assets..."
             gh release create "$TAG" \
               "${ASSETS[@]}" \
               --title "Release $TAG" \
