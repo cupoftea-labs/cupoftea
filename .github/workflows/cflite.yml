@@ -1,0 +1,78 @@
+name: ClusterFuzzLite
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - master
+    paths:
+      - '.clusterfuzzlite/**'
+      - '.github/workflows/cflite.yml'
+      - 'cupoftea-core/**'
+      - 'cupoftea-csv/**'
+      - 'cupoftea-json/**'
+      - 'cupoftea-xml/**'
+      - 'cupoftea-yaml/**'
+      - 'pom.xml'
+  schedule:
+    # Weekly batch fuzzing every Monday at 04:00 UTC
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cflite-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fuzzing:
+    name: Fuzz Parsers (ClusterFuzzLite / Jazzer)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Build Fuzzers
+        id: build
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: jvm
+          sanitizer: address
+          keep-unaffected-fuzz-targets: true
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run Fuzzers (PR)
+        if: github.event_name == 'pull_request'
+        id: run-pr
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: jvm
+          sanitizer: address
+          fuzz-seconds: 60
+          mode: code-change
+          output-sarif: false
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run Fuzzers (Batch)
+        if: github.event_name != 'pull_request'
+        id: run-batch
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: jvm
+          sanitizer: address
+          fuzz-seconds: 300
+          mode: batch
+          output-sarif: false
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Crash Artifacts
+        if: failure() && steps.build.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cflite-crashes
+          path: ./out/artifacts
+          if-no-files-found: ignore
